@@ -145,3 +145,23 @@ def test_widget_parts():
                                {"x": 45.25}, now) == ("GPU", "45.2°C")
     assert render.widget_parts({"type": "sensor", "sensor": "y", "label": "A", "unit": "%"}, {}, now) == ("A", "--%")
     assert render.widget_parts({"type": "clock", "format": "%H:%M"}, {}, now) == ("", "14:05")
+
+
+# ---------- otomatik sensör seçimi ----------
+def _t(i, name):
+    return {"id": i, "name": name, "type": "Temperature", "hw": "x", "value": 40.0}
+
+
+def test_resolve_auto_intel_amd_nvidia():
+    from aio_panel.sensors import resolve_auto
+    intel = {s["id"]: s for s in [_t("/intelcpu/0/temperature/0", "Core Max"),
+                                   _t("/intelcpu/0/temperature/8", "CPU Package"),
+                                   _t("/gpu-intel/0xE20B/temperature/0", "GPU Core")]}
+    assert resolve_auto(intel) == {"auto:cpu": "/intelcpu/0/temperature/8",
+                                   "auto:gpu": "/gpu-intel/0xE20B/temperature/0"}
+    amd = {s["id"]: s for s in [_t("/amdcpu/0/temperature/3", "Core (Tctl/Tdie)"),
+                                 _t("/gpu-nvidia/0/temperature/2", "GPU Hot Spot"),
+                                 _t("/gpu-nvidia/0/temperature/0", "GPU Core")]}
+    assert resolve_auto(amd) == {"auto:cpu": "/amdcpu/0/temperature/3", "auto:gpu": "/gpu-nvidia/0/temperature/0"}
+    mb_only = {s["id"]: s for s in [_t("/lpc/nct6687d/0/temperature/0", "CPU")]}
+    assert resolve_auto(mb_only) == {"auto:cpu": "/lpc/nct6687d/0/temperature/0"}

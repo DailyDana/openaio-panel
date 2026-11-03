@@ -1,0 +1,14 @@
+blacksharp.core 1.0.7 net472
+diskinfotoolkit 1.1.2 net472
+hidsharp 2.6.4 netstandard2.0
+librehardwaremonitorlib 0.9.6 net472
+ramspdtoolkit-ndd 1.4.2 net472
+system.buffers 4.6.1 net462
+system.codedom 10.0.0 net462
+system.management 10.0.0 net462
+system.memory 4.6.3 net462
+system.numerics.vectors 4.6.1 net462
+system.runtime.compilerservices.unsafe 6.1.2 net462
+system.security.accesscontrol 6.0.0 net461
+system.security.principal.windows 5.0.0 net461
+system.threading.accesscontrol 10.0.3 net462

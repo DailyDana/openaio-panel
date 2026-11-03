@@ -27,6 +27,7 @@ class App:
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.values: dict = {}
+        self.auto: dict = {}
         self.meta: list = []
         self.controls: list = []
         self.fan_status: dict = {}
@@ -52,6 +53,7 @@ class App:
         with self.lock:
             return {
                 "values": self.values,
+                "auto": self.auto,
                 "controls": self.controls,
                 "fan_status": self.fan_status,
                 "hw": dict(self.hw_status),
@@ -83,7 +85,10 @@ class App:
 
     # ---------- donanım: sensör + fan ----------
     def _hw_loop(self) -> None:
-        from .sensors import Sensors
+        from .sensors import Sensors, pawnio_installed, resolve_auto
+        pawnio = pawnio_installed()
+        if not pawnio:
+            log.warning("PawnIO kurulu değil")
         sensors = None
         states: dict[str, fans.ChannelState] = {}
         last_set: dict[str, tuple[float, float]] = {}
@@ -119,6 +124,9 @@ class App:
                     self.stop.wait(1)
                     continue
                 values = {k: v["value"] for k, v in snap.items()}
+                auto = resolve_auto(snap)
+                for alias, real in auto.items():
+                    values[alias] = values.get(real)
                 controls = sensors.controls(snap)
                 cfg = self.config()["fans"]
                 dt = max(0.2, min(5.0, t0 - last))
@@ -151,6 +159,7 @@ class App:
                 meta = [{"id": s["id"], "name": s["name"], "type": s["type"], "hw": s["hw"]}
                         for s in snap.values()]
                 with self.lock:
+                    self.auto = auto
                     self.values = values
                     self.controls = controls
                     self.fan_status = status
@@ -158,6 +167,9 @@ class App:
                         self.meta = meta
                     if critical:
                         self.hw_status = {"ok": True, "error": "KRİTİK SICAKLIK: fanlar %100"}
+                    elif not pawnio:
+                        self.hw_status = {"ok": True, "pawnio": False,
+                                          "error": "PawnIO sürücüsü kurulu değil: işlemci sıcaklığı ve fanlar okunamaz"}
                     elif self.hw_status.get("error", "").startswith("KRİTİK"):
                         self.hw_status = {"ok": True, "error": ""}
                 self.stop.wait(max(0.1, 1.0 - (time.monotonic() - t0)))

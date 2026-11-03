@@ -17,12 +17,59 @@ KEEP_TYPES = {"Temperature", "Fan", "Control", "Load", "Clock", "Power", "Data",
 _loaded = False
 
 
+def pawnio_installed() -> bool:
+    """PawnIO sürücüsü (LHM'nin donanım erişimi için) kurulu mu?"""
+    import winreg
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\PawnIO"))
+        return True
+    except OSError:
+        return False
+
+
+# Otomatik sensör takma adları: her bilgisayarda (Intel/AMD/NVIDIA/Intel Arc) doğru sensörü bulur
+AUTO_CPU = "auto:cpu"
+AUTO_GPU = "auto:gpu"
+_CPU_NAMES = ("CPU Package", "Core (Tctl/Tdie)", "Tctl", "Tdie", "CPU (Tctl/Tdie)", "Core Max", "Core Average")
+_GPU_NAMES = ("GPU Core", "GPU Temperature", "GPU Hot Spot")
+
+
+def resolve_auto(snap: dict) -> dict:
+    """{'auto:cpu': gerçek kimlik, 'auto:gpu': gerçek kimlik}"""
+    out = {}
+    temps = [s for s in snap.values() if s["type"] == "Temperature"]
+    cpu = [s for s in temps if "/intelcpu/" in s["id"] or "/amdcpu/" in s["id"]]
+    for name in _CPU_NAMES:
+        hit = next((s for s in cpu if s["name"] == name), None)
+        if hit:
+            out[AUTO_CPU] = hit["id"]
+            break
+    else:
+        if cpu:
+            out[AUTO_CPU] = cpu[0]["id"]
+        else:  # işlemci sensörü yoksa anakartın CPU sıcaklığı
+            mb = next((s for s in temps if "/lpc/" in s["id"] and s["name"] == "CPU"), None)
+            if mb:
+                out[AUTO_CPU] = mb["id"]
+    gpu = [s for s in temps if s["id"].startswith("/gpu")]
+    for name in _GPU_NAMES:
+        hit = next((s for s in gpu if s["name"] == name), None)
+        if hit:
+            out[AUTO_GPU] = hit["id"]
+            break
+    else:
+        if gpu:
+            out[AUTO_GPU] = gpu[0]["id"]
+    return out
+
+
 def _load_clr():
     global _loaded
     if _loaded:
         return
     from pythonnet import load
-    load("coreclr")
+    # .NET Framework 4.8 (Windows 10/11'de hazır) — ayrı .NET kurulumu gerekmez; lib/ net472 derlemeleri
+    load("netfx")
     import clr  # noqa: F401
     sys.path.append(str(LIB_DIR))
     os.environ["PATH"] = str(LIB_DIR) + os.pathsep + os.environ.get("PATH", "")

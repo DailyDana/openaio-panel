@@ -12,7 +12,7 @@ MEDIA_DIR = APP_DIR / "media"
 LOG_DIR = APP_DIR / "logs"
 CONFIG_PATH = APP_DIR / "config.json"
 
-CPU_PKG = "/intelcpu/0/temperature/8"
+CPU_PKG = "auto:cpu"   # otomatik: Intel "CPU Package", AMD "Core (Tctl/Tdie)" ...
 
 DEFAULTS: dict = {
     "lcd": {

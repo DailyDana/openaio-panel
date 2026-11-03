@@ -79,6 +79,7 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
   <span class="pill">GPU <b id="sGpu">—</b></span>
   <span class="pill">Pompa <b id="sPump">—</b></span>
   <span id="sErr" class="bad"></span>
+  <a id="pawnio" class="hide pill" href="https://pawnio.eu/" target="_blank" rel="noopener" style="color:var(--warn)">PawnIO'yu indir ve kur, sonra programı yeniden başlat</a>
 </header>
 <nav>
   <button data-t="screen" class="on">Ekran</button>
@@ -182,7 +183,7 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
 <script>
 const $ = s => document.querySelector(s);
 const H = {'Content-Type':'application/json','X-AIO':'1'};
-let cfg = null, sensors = [], live = {values:{},controls:[],fan_status:{},lcd:{},hw:{}}, mediaFiles = [], selW = -1;
+let liveAuto = {}, cfg = null, sensors = [], live = {values:{},controls:[],fan_status:{},lcd:{},hw:{}}, mediaFiles = [], selW = -1;
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
 function getK(k){return k.split('.').reduce((o,p)=>o?.[p],cfg)}
@@ -325,15 +326,17 @@ function sensorOptions(sel, onlyTemp=false){
   for(const s of sensors){ if(onlyTemp && s.type!=='Temperature') continue; if(/Distance to TjMax/.test(s.name)) continue;
     const g=s.hw+' · '+(TYPE_TR[s.type]||s.type); (groups[g]??=[]).push(s); }
   const order=Object.keys(groups).sort((a,b)=>(a.includes('Sıcaklık')?0:1)-(b.includes('Sıcaklık')?0:1)||a.localeCompare(b));
-  let h=''; for(const g of order){ h+=`<optgroup label="${g}">`+groups[g].map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${s.name}</option>`).join('')+'</optgroup>'; }
-  if(sel && !sensors.find(s=>s.id===sel)) h=`<option value="${sel}" selected>${sel} (yok)</option>`+h;
+  const auto=[['auto:cpu','CPU sıcaklığı (otomatik)'],['auto:gpu','GPU sıcaklığı (otomatik)']];
+  let h='<optgroup label="Otomatik (her bilgisayarda doğru sensörü seçer)">'+auto.map(([id,t])=>{const r=sensorById(liveAuto[id]);return `<option value="${id}" ${id===sel?'selected':''}>${t}${r?' · '+r.name:''}</option>`}).join('')+'</optgroup>';
+  for(const g of order){ h+=`<optgroup label="${g}">`+groups[g].map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${s.name}</option>`).join('')+'</optgroup>'; }
+  if(sel && !sel.startsWith('auto:') && !sensors.find(s=>s.id===sel)) h=`<option value="${sel}" selected>${sel} (yok)</option>`+h;
   return h;
 }
 function sensorById(id){return sensors.find(s=>s.id===id)}
 
 // ---- bilgi katmanı ----
-const WDEF={type:'sensor',sensor:'/intelcpu/0/temperature/8',label:'CPU',text:'',format:'%H:%M',unit:'°C',decimals:0,x:240,y:240,size:64,color:'#ffffff',label_color:'#a0a8b8',font:'bahnschrift',layout:'stacked',outline:true,panel:false};
-function gpuTemp(){return (sensors.find(s=>s.type==='Temperature'&&/^\/gpu/.test(s.id)&&/Core|GPU/.test(s.name))||{}).id||''}
+const WDEF={type:'sensor',sensor:'auto:cpu',label:'CPU',text:'',format:'%H:%M',unit:'°C',decimals:0,x:240,y:240,size:64,color:'#ffffff',label_color:'#a0a8b8',font:'bahnschrift',layout:'stacked',outline:true,panel:false};
+function gpuTemp(){return 'auto:gpu'}
 function pumpRpm(){return (sensors.find(s=>s.type==='Fan'&&/Pump/i.test(s.name))||{}).id||''}
 function addW(type,extra={}){
   const w={...WDEF,type,...extra};
@@ -397,7 +400,7 @@ $('#pvbox').onclick=e=>{
 };
 
 // ---- fanlar ----
-const CDEF={mode:'bios',fixed:60,source:'/intelcpu/0/temperature/8',points:[[30,25],[50,35],[65,55],[75,80],[85,100]],min:20,hysteresis:3,step_up:10,step_down:3};
+const CDEF={mode:'bios',fixed:60,source:'auto:cpu',points:[[30,25],[50,35],[65,55],[75,80],[85,100]],min:20,hysteresis:3,step_up:10,step_down:3};
 function chName(c){return cfg.fans.names[c.id]||c.name}
 function renderFans(){
   const L=$('#fanList'), O=$('#fanOtherList'); L.innerHTML=''; O.innerHTML='';
@@ -489,10 +492,11 @@ function onLive(s){
   live=s; const v=s.values;
   $('#sLcd').textContent=s.lcd.connected?'bağlı':'yok'; $('#sLcd').className=s.lcd.connected?'ok':'bad';
   $('#sFps').textContent=s.lcd.fps??'—';
-  $('#sCpu').textContent=fmtT(v['/intelcpu/0/temperature/8']);
+  $('#sCpu').textContent=fmtT(v['auto:cpu']); liveAuto=s.auto||liveAuto;
   $('#sGpu').textContent=fmtT(v[gpuTemp()]);
   const pr=pumpRpm(); $('#sPump').textContent=pr&&v[pr]!=null?v[pr].toFixed(0)+' rpm':'—';
   $('#sErr').textContent=[s.lcd.error,s.hw.error].filter(Boolean).join(' · ');
+  $('#pawnio').classList.toggle('hide',s.hw.pawnio!==false);
   $('#pvInfo').textContent=s.lcd.media?`${s.lcd.media} · ${s.lcd.frames} kare`:'';
   if(s.lcd.angle!=null && s.lcd.angle!==angApplied && s.lcd.angle===cfg.lcd.angle) pvPendingAngle=s.lcd.angle;
   if(first) renderFans(); else updateFansLive();
