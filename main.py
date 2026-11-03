@@ -16,8 +16,18 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
+FROZEN = getattr(sys, "frozen", False)
+ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
+if not FROZEN:
+    sys.path.insert(0, str(ROOT))
+__version__ = "0.1.0"
+
+
+def self_cmd(*args: str) -> list[str]:
+    """Bu programı farklı bir kipte yeniden çalıştırma komutu (paketli exe ya da python main.py)."""
+    if FROZEN:
+        return [sys.executable, *args]
+    return [sys.executable, str(ROOT / "main.py"), *args]
 
 from aio_panel.config import LOG_DIR  # noqa: E402
 
@@ -67,15 +77,13 @@ def supervise() -> int:
     restarts: list[float] = []
     while True:
         log.info("işçi başlatılıyor")
-        p = subprocess.Popen([sys.executable, str(ROOT / "main.py"), "--worker"],
-                             cwd=str(ROOT), creationflags=CREATE_NO_WINDOW)
+        p = subprocess.Popen(self_cmd("--worker"), cwd=str(ROOT), creationflags=CREATE_NO_WINDOW)
         rc = p.wait()
         if rc == 0:
             log.info("işçi normal kapandı")
             return 0
         log.error("işçi beklenmedik şekilde kapandı (kod %s); fanlar BIOS'a veriliyor", rc)
-        subprocess.run([sys.executable, str(ROOT / "main.py"), "--restore"],
-                       cwd=str(ROOT), creationflags=CREATE_NO_WINDOW, timeout=120)
+        subprocess.run(self_cmd("--restore"), cwd=str(ROOT), creationflags=CREATE_NO_WINDOW, timeout=120)
         now = time.time()
         restarts = [t for t in restarts if now - t < 600] + [now]
         if len(restarts) > 5:

@@ -77,6 +77,7 @@ def test_message_frame():
 
 
 # ---------- pencere yakalama: kendi açtığımız ekran dışı pencere ----------
+@pytest.mark.skipif(bool(__import__("os").environ.get("AIO_CI")), reason="CI'da etkileşimli masaüstü yok")
 def test_grab_own_offscreen_window():
     tk = pytest.importorskip("tkinter")
     from aio_panel import capture
