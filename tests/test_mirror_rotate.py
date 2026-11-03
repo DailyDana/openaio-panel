@@ -108,8 +108,14 @@ def test_grab_own_offscreen_window():
         assert any(w["title"] == "aio-panel-test-penceresi" for w in wins)
         hwnd = capture.find_window("aio-panel-test-penceresi", "", 0)
         assert hwnd
-        im = capture.grab_window(hwnd, client_only=True)
-        r, g, b = im.convert("RGB").getpixel((im.width // 2, im.height // 2))
+        # pencere ilk karelerde henüz boyanmamış (beyaz) olabilir: boyanana kadar yeniden yakala
+        end = time.time() + 3
+        while True:
+            im = capture.grab_window(hwnd, client_only=True)
+            r, g, b = im.convert("RGB").getpixel((im.width // 2, im.height // 2))
+            if (r > 200 and g < 60 and b < 60) or time.time() > end:
+                break
+            time.sleep(0.1)
         assert r > 200 and g < 60 and b < 60, (r, g, b)
     finally:
         info["done"] = True
