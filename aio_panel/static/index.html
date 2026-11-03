@@ -40,7 +40,17 @@ button.del{color:var(--bad)}
 #pv{position:sticky;top:70px;align-self:start}
 #pvbox{width:480px;height:480px;margin:auto;background:#000;overflow:hidden;cursor:crosshair;border:1px solid var(--line)}
 #pvbox.round{border-radius:50%}
-#pvbox img{width:480px;height:480px;display:block}
+#pvbox img{width:480px;height:480px;display:block;transition:transform .08s linear}
+.rot{display:flex;gap:16px;align-items:center;margin-top:14px}
+#dial{position:relative;width:84px;height:84px;flex:none;border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,#151a24 55%,#0f131b 56%);cursor:grab;touch-action:none;user-select:none}
+#dial:active{cursor:grabbing}
+#dialKnob{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px rgba(20,210,160,.25)}
+#dialTxt{position:absolute;inset:0;display:grid;place-items:center;font-variant-numeric:tabular-nums;font-weight:600}
+.rotr{flex:1;display:flex;flex-direction:column;gap:6px}
+.rotlab{color:var(--mut)}
+.rotb{display:flex;gap:4px;flex-wrap:wrap}
+.rotb input{width:64px;text-align:center}
+.rotb button{padding:4px 8px}
 .hint{color:var(--mut);font-size:12px;margin-top:8px}
 .w{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
 .w.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
@@ -52,6 +62,10 @@ canvas{background:#0f131b;border:1px solid var(--line);border-radius:8px;width:1
 .pt input{width:54px}
 .hide{display:none!important}
 details summary{cursor:pointer;color:var(--mut);margin:6px 0}
+.seg{display:flex;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;width:fit-content;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;background:#0f131b;padding:7px 14px;color:var(--mut)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--acc);color:#04130e;font-weight:600}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--card);border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:.3s}
 .toast.on{opacity:1}
 </style>
@@ -76,6 +90,22 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
     <!-- EKRAN -->
     <section id="t-screen">
       <div class="card">
+        <h3>Kaynak</h3>
+        <div class="seg" id="srcSeg">
+          <button data-s="media">Medya (GIF / görsel)</button>
+          <button data-s="monitor">Monitörü yansıt</button>
+          <button data-s="window">Pencereyi yansıt</button>
+        </div>
+        <div id="mirrorBox" class="hide" style="margin-top:10px">
+          <div class="row" id="monRow"><label>Monitör</label><select id="monSel"></select><span></span></div>
+          <div class="row" id="winRow"><label>Pencere</label><select id="winSel"></select><button id="winRef" title="Listeyi yenile">↻</button></div>
+          <div class="row" id="clientRow"><label>Yalnız içerik</label><label style="color:var(--fg)"><input type="checkbox" data-k="lcd.mirror.client_only"> başlık çubuğu ve çerçeve olmadan</label><span></span></div>
+          <div class="row"><label>Sığdırma</label><select data-k="lcd.mirror.fit"><option value="contain">Tamamı görünsün</option><option value="cover">Ekranı kaplasın (kenarlar kırpılır)</option></select><span></span></div>
+          <div class="row"><label>Yansıtma FPS</label><input type="range" min="1" max="30" data-k="lcd.mirror.fps"><span class="v"></span></div>
+          <div class="hint">Yakınlaştırma, kaydırma, döndürme ve bilgi katmanı yansıtmada da çalışır. Bir bölgeyi büyütmek için yakınlaştırıp kaydır. Simge durumuna küçültülmüş pencereler yakalanamaz; arkada kalan pencereler yakalanır. Bazı tam ekran oyunlar siyah görünebilir.</div>
+        </div>
+      </div>
+      <div class="card">
         <h3>Görüntü <label style="font-weight:400"><input type="checkbox" id="lcdEnabled"> Ekran açık</label></h3>
         <div class="row"><label>Parlaklık</label><input type="range" min="0" max="100" data-k="lcd.brightness"><span class="v"></span></div>
         <div class="row"><label>Yakınlaştırma (%)</label><input type="range" min="50" max="300" data-k="lcd.zoom"><span class="v"></span></div>
@@ -87,9 +117,9 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
         <div class="row"><label>En fazla FPS</label><input type="range" min="1" max="30" data-k="lcd.fps_cap"><span class="v"></span></div>
         <div class="row"><label>JPEG kalitesi</label><input type="range" min="40" max="95" data-k="lcd.jpeg_quality"><span class="v"></span></div>
         <div class="row"><label>Slayt süresi (sn)</label><input type="number" min="0" max="3600" data-k="lcd.slide_seconds" data-num><span class="v">0=kapalı</span></div>
-        <div class="row"><label>Yuvarlak önizleme</label><input type="checkbox" data-k="lcd.round_preview"><span></span></div>
+        <div class="row"><label>Ekran yuvarlak</label><label style="color:var(--fg)"><input type="checkbox" data-k="lcd.round_preview"> önizleme ve "tamamı görünsün" yuvarlak ekrana göre</label><span></span></div>
       </div>
-      <div class="card">
+      <div class="card" id="mediaCard">
         <h3>Medya <span><input type="file" id="up" multiple accept=".gif,.png,.jpg,.jpeg,.webp,.bmp,.apng" class="hide"><button class="pri" onclick="up.click()">+ Dosya yükle</button></span></h3>
         <div class="media" id="mediaList"></div>
         <div class="hint">GIF, WebP, APNG, PNG, JPG. İşaretli dosyalar oynatma listesini oluşturur; ● etkin olandır. Slayt süresi 0'dan büyükse liste sırayla döner.</div>
@@ -130,7 +160,20 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
     <div class="card">
       <h3>Önizleme <span class="hint" id="pvInfo"></span></h3>
       <div id="pvbox"><img id="pvimg" alt=""></div>
-      <div class="hint">Döndürme uygulanmadan, ekranda göreceğin hâliyle gösterilir.</div>
+      <div class="rot">
+        <div id="dial" title="Sürükleyerek döndür"><div id="dialKnob"></div><span id="dialTxt">0°</span></div>
+        <div class="rotr">
+          <div class="rotlab">Görseli döndür <span class="hint">(yazılar dik kalır)</span></div>
+          <input type="range" id="angR" min="0" max="359" step="1">
+          <div class="rotb">
+            <button data-d="-90">−90°</button><button data-d="-1">−1°</button>
+            <input type="number" id="angN" min="0" max="359">
+            <button data-d="1">+1°</button><button data-d="90">+90°</button>
+            <button data-d="0" title="Sıfırla">↺ 0°</button>
+          </div>
+        </div>
+      </div>
+      <div class="hint">Önizleme, ekranda göreceğin hâliyle gösterilir (montaj yönü döndürmesi hariç).</div>
     </div>
   </div>
 </main>
@@ -166,6 +209,73 @@ function bindAll(){
   pvRound();
 }
 function pvRound(){$('#pvbox').classList.toggle('round',!!cfg.lcd.round_preview)}
+
+// ---- kaynak: medya / monitör / pencere ----
+function renderSource(){
+  const s=cfg.lcd.source;
+  document.querySelectorAll('#srcSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  $('#mirrorBox').classList.toggle('hide',s==='media');
+  $('#mediaCard').classList.toggle('hide',s!=='media');
+  $('#monRow').classList.toggle('hide',s!=='monitor');
+  $('#winRow').classList.toggle('hide',s!=='window');
+  $('#clientRow').classList.toggle('hide',s!=='window');
+  if(s==='monitor') loadMonitors();
+  if(s==='window') loadWindows();
+}
+document.querySelectorAll('#srcSeg button').forEach(b=>b.onclick=()=>{
+  cfg.lcd.source=b.dataset.s; save(0); renderSource();
+});
+async function loadMonitors(){
+  const ms=await (await fetch('/api/monitors')).json();
+  $('#monSel').innerHTML=ms.map(m=>`<option value="${m.index}" ${m.index===cfg.lcd.mirror.monitor?'selected':''}>${m.index+1}. ${m.width}×${m.height}${m.primary?' (ana)':''}</option>`).join('');
+  $('#monSel').onchange=e=>{cfg.lcd.mirror.monitor=Number(e.target.value);save(0)};
+}
+async function loadWindows(){
+  const ws=await (await fetch('/api/windows')).json();
+  const m=cfg.lcd.mirror;
+  let h='<option value="">— pencere seç —</option>';
+  let found=false;
+  for(const w of ws){ const sel=(w.hwnd===m.window_hwnd)||(!found&&w.title===m.window_title&&w.exe===m.window_exe);
+    if(sel) found=true;
+    h+=`<option value="${w.hwnd}" ${sel?'selected':''}>${esc(w.title.slice(0,70))} — ${esc(w.exe)}${w.minimized?' (küçültülmüş)':''}</option>`; }
+  if(!found && m.window_title) h+=`<option value="0" selected>${esc(m.window_title.slice(0,70))} — ${esc(m.window_exe)} (açık değil)</option>`;
+  $('#winSel').innerHTML=h;
+  $('#winSel').onchange=e=>{const w=ws.find(x=>String(x.hwnd)===e.target.value); if(!w) return;
+    m.window_hwnd=w.hwnd; m.window_title=w.title; m.window_exe=w.exe; save(0)};
+}
+$('#winRef').onclick=()=>loadWindows();
+
+// ---- medya döndürme (kadran + kaydırıcı) ----
+let angApplied=0, angDragging=false, pvPendingAngle=null;
+function setAngleUI(a){
+  a=((Math.round(a)%360)+360)%360;
+  $('#angR').value=a; $('#angN').value=a; $('#dialTxt').textContent=a+'°';
+  const r=30, rad=(a-90)*Math.PI/180;
+  $('#dialKnob').style.transform=`translate(${Math.cos(rad)*r}px,${Math.sin(rad)*r}px)`;
+  // sunucu yeni açıyla kareleri hazırlayana kadar önizlemeyi CSS ile döndür
+  $('#pvimg').style.transform=`rotate(${a-angApplied}deg)`;
+  return a;
+}
+function setAngle(a,commit){
+  a=setAngleUI(a); cfg.lcd.angle=a;
+  if(commit) save(0);
+}
+function bindRotation(){
+  angApplied=cfg.lcd.angle||0; setAngleUI(angApplied);
+  $('#angR').oninput=e=>setAngle(Number(e.target.value),false);
+  $('#angR').onchange=e=>setAngle(Number(e.target.value),true);
+  $('#angN').onchange=e=>setAngle(Number(e.target.value)||0,true);
+  document.querySelectorAll('.rotb button').forEach(b=>b.onclick=()=>{
+    const d=Number(b.dataset.d); setAngle(d===0?0:cfg.lcd.angle+d,true);
+  });
+  const dial=$('#dial');
+  const fromEvent=e=>{const r=dial.getBoundingClientRect(); const x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
+    let a=Math.atan2(y,x)*180/Math.PI+90; if(e.shiftKey) a=Math.round(a/15)*15; return a};
+  dial.onpointerdown=e=>{angDragging=true; dial.setPointerCapture(e.pointerId); setAngle(fromEvent(e),false)};
+  dial.onpointermove=e=>{if(angDragging) setAngle(fromEvent(e),false)};
+  dial.onpointerup=e=>{if(angDragging){angDragging=false; setAngle(fromEvent(e),true)}};
+  dial.onwheel=e=>{e.preventDefault(); setAngle(cfg.lcd.angle+(e.deltaY<0?1:-1)*(e.shiftKey?15:1),true)};
+}
 
 // ---- sekmeler ----
 function showTab(name){
@@ -384,6 +494,7 @@ function onLive(s){
   const pr=pumpRpm(); $('#sPump').textContent=pr&&v[pr]!=null?v[pr].toFixed(0)+' rpm':'—';
   $('#sErr').textContent=[s.lcd.error,s.hw.error].filter(Boolean).join(' · ');
   $('#pvInfo').textContent=s.lcd.media?`${s.lcd.media} · ${s.lcd.frames} kare`:'';
+  if(s.lcd.angle!=null && s.lcd.angle!==angApplied && s.lcd.angle===cfg.lcd.angle) pvPendingAngle=s.lcd.angle;
   if(first) renderFans(); else updateFansLive();
 }
 
@@ -397,10 +508,18 @@ async function init(){
   const s=await (await fetch('/api/state')).json();
   cfg=s.config; sensors=s.sensors; mediaFiles=s.media_files;
   if(!sensors.length) waitSensors();
-  bindAll(); renderMedia(); renderWidgets(); onLive(s); renderFans();
+  bindAll(); renderSource(); renderMedia(); renderWidgets(); onLive(s); renderFans();
   const es=new EventSource('/api/events'); es.onmessage=e=>onLive(JSON.parse(e.data));
   es.onerror=()=>{$('#sLcd').textContent='panel bağlantısı koptu';$('#sLcd').className='bad'};
-  setInterval(()=>{const i=$('#pvimg'); const n=new Image(); n.onload=()=>{i.src=n.src}; n.src='/preview.jpg?t='+Date.now()},500);
+  bindRotation();
+  setInterval(()=>{
+    if(angDragging) return;
+    const i=$('#pvimg'), n=new Image(), pend=pvPendingAngle;
+    n.onload=()=>{ i.src=n.src;
+      // sunucu yeni açıya geçtiyse geçici CSS döndürmesini kaldır
+      if(pend!=null){ angApplied=pend; pvPendingAngle=null; i.style.transform=`rotate(${cfg.lcd.angle-angApplied}deg)`; } };
+    n.src='/preview.jpg?t='+Date.now();
+  },500);
 }
 init();
 </script>

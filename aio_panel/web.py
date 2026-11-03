@@ -77,6 +77,12 @@ def make_handler(app):
                 st["config"] = app.config()
                 st["media_files"] = self._media_list()
                 return self._json(st)
+            if u.path == "/api/monitors":
+                from . import capture
+                return self._json(capture.list_monitors())
+            if u.path == "/api/windows":
+                from . import capture
+                return self._json(capture.list_windows())
             if u.path == "/preview.jpg":
                 p = app.preview
                 if not p:

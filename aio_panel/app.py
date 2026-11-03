@@ -9,10 +9,11 @@ from datetime import datetime
 
 import psutil
 
-from . import fans
+from . import capture, fans
 from .config import ConfigStore
 from .lcd import AxLcd, LcdError
-from .render import (FrameTimer, Media, blank, compose, encode, render_overlay, resolve_media, rotate)
+from .render import (FrameTimer, Media, blank, compose, encode, fit, hex_rgb, message_frame, render_overlay,
+                     resolve_media, rotate)
 
 log = logging.getLogger("aio.app")
 TT_NAMES = {"ttrgbplus.exe"}
@@ -205,6 +206,10 @@ class App:
         slide_start = time.monotonic()
         fps_n, fps_t = 0, time.monotonic()
         blank_sent = False
+        mirror_next = 0.0
+        mirror_hwnd = 0
+        mirror_lookup = 0.0
+        mirror_ok = True
 
         while not self.stop.is_set():
             now = time.monotonic()
@@ -246,6 +251,62 @@ class App:
                     continue
                 blank_sent = False
 
+                if lc["source"] in ("monitor", "window"):
+                    # ---- ekran / pencere yansıtma ----
+                    mr = lc["mirror"]
+                    dt = 1.0 / min(lc["fps_cap"], mr["fps"])
+                    if now < mirror_next:
+                        self.stop.wait(min(mirror_next - now, 0.05))
+                        continue
+                    mirror_next = max(mirror_next + dt, now - dt) if mirror_next else now + dt
+                    media_key = None  # medyaya dönüldüğünde yeniden yüklensin
+                    try:
+                        if lc["source"] == "monitor":
+                            src = capture.grab_monitor(int(mr["monitor"]))
+                            label = f"Monitör {int(mr['monitor']) + 1}"
+                        else:
+                            if not (mirror_hwnd and capture.user32.IsWindow(mirror_hwnd)) or \
+                                    now - mirror_lookup > 5 and not mirror_ok:
+                                mirror_lookup = now
+                                mirror_hwnd = capture.find_window(mr["window_title"], mr["window_exe"],
+                                                                  int(mr.get("window_hwnd") or 0))
+                            if not mirror_hwnd:
+                                raise RuntimeError("pencere bulunamadı")
+                            src = capture.grab_window(mirror_hwnd, bool(mr["client_only"]))
+                            label = mr["window_title"] or mr["window_exe"]
+                        base = fit(capture.prescale(src), lc["zoom"], lc["offset_x"], lc["offset_y"],
+                                   hex_rgb(lc["background"], (0, 0, 0)), lc["angle"],
+                                   "contain-round" if mr["fit"] == "contain" and lc["round_preview"] else mr["fit"])
+                        mirror_ok, err = True, ""
+                    except Exception as e:  # noqa: BLE001
+                        if mirror_ok:
+                            log.info("yansıtma yapılamadı: %s", e)
+                        mirror_ok, err = False, f"yansıtma: {e}"
+                        mirror_hwnd = 0 if "kapandı" in str(e) else mirror_hwnd
+                        base = message_frame(f"Yansıtma yapılamadı\n{e}", lc["background"])
+                        label = ""
+                    self._set_lcd(media=label, frames=0, error=err, angle=lc["angle"])
+                    ov = cfg["overlay"]
+                    use_ov = ov["enabled"] and ov["widgets"]
+                    if use_ov:
+                        okey = (int(time.time()), self.cfg_version)
+                        if okey != overlay_key:
+                            with self.lock:
+                                vals = self.values
+                            overlay = render_overlay(ov["widgets"], vals, datetime.now())
+                            overlay_key = okey
+                    img = compose(base, overlay if use_ov else None, int(ov.get("dim", 0)))
+                    lcd.send_jpeg(encode(rotate(img, lc["rotate"]), lc["jpeg_quality"]))
+                    if now - last_preview > 0.5:
+                        self.preview = encode(img, 80)
+                        last_preview = now
+                    fps_n += 1
+                    if now - fps_t >= 2:
+                        self._set_lcd(fps=round(fps_n / (now - fps_t), 1))
+                        fps_n, fps_t = 0, now
+                    continue
+                mirror_next = 0.0
+
                 # medya seçimi / yükleme
                 name = self._pick_media(lc, slide_start)
                 path = resolve_media(name) if name else None
@@ -253,19 +314,20 @@ class App:
                     mtime = path.stat().st_mtime if path else 0
                 except OSError:
                     mtime = -1
-                key = (str(path), mtime, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"])
+                key = (str(path), mtime, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"], lc["angle"])
                 if key != media_key:
                     media_key = key
                     final_cache.clear()
                     try:
-                        media = Media(path, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"]) \
+                        media = Media(path, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"],
+                                      lc["angle"]) \
                             if path and mtime >= 0 else blank(lc["background"])
                         err = "" if path is None or mtime >= 0 else f"dosya yok: {name}"
                     except Exception as e:  # noqa: BLE001
                         log.warning("medya yüklenemedi %s: %s", path, e)
                         media, err = blank(lc["background"]), f"medya açılamadı: {e}"
                     timer = FrameTimer(media)
-                    self._set_lcd(media=name or "", frames=len(media.frames), error=err)
+                    self._set_lcd(media=name or "", frames=len(media.frames), error=err, angle=lc["angle"])
 
                 min_dt = 1.0 / lc["fps_cap"]
                 wait = timer.next_at - time.monotonic()

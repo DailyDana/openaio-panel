@@ -18,7 +18,8 @@ DEFAULTS: dict = {
     "lcd": {
         "enabled": True,
         "brightness": 66,
-        "rotate": 0,            # 0/90/180/270
+        "rotate": 0,            # 0/90/180/270: ekranın montaj yönü (yazılar dahil her şey döner)
+        "angle": 0,             # 0..359: yalnızca medyayı (GIF/görsel) saat yönünde döndürür
         "media": [],            # dosya adları (MEDIA_DIR içinde) ya da tam yollar
         "active": 0,
         "slide_seconds": 0,     # 0 = slayt yok, yalnızca etkin medya
@@ -29,6 +30,16 @@ DEFAULTS: dict = {
         "fps_cap": 25,
         "jpeg_quality": 85,
         "round_preview": True,
+        "source": "media",      # media | monitor | window
+        "mirror": {
+            "monitor": 0,
+            "window_title": "",
+            "window_exe": "",
+            "window_hwnd": 0,
+            "client_only": True,    # pencerenin yalnız içerik alanı (çerçeve/başlık çubuğu olmadan)
+            "fit": "contain",       # contain: tamamı sığar | cover: ekranı kaplar (kenarlar kırpılır)
+            "fps": 15,
+        },
     },
     "overlay": {
         "enabled": False,
@@ -95,6 +106,12 @@ def normalize(cfg: dict) -> dict:
     lcd["fps_cap"] = max(1, min(30, int(lcd["fps_cap"])))
     lcd["jpeg_quality"] = max(40, min(95, int(lcd["jpeg_quality"])))
     lcd["zoom"] = max(10, min(400, int(lcd["zoom"])))
+    lcd["angle"] = int(round(float(lcd["angle"]))) % 360
+    if lcd["source"] not in ("media", "monitor", "window"):
+        lcd["source"] = "media"
+    m = lcd["mirror"]
+    m["fps"] = max(1, min(30, int(m["fps"])))
+    m["fit"] = m["fit"] if m["fit"] in ("contain", "cover") else "contain"
     return cfg
 
 

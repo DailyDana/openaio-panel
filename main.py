@@ -102,6 +102,8 @@ def worker() -> int:
     if not is_admin():
         log.warning("yönetici değil: sıcaklık/fan okunamayabilir")
 
+    from aio_panel import capture
+    capture.ensure_dpi_aware()  # herhangi bir pencere (tepsi) oluşmadan önce
     from aio_panel.app import App
     from aio_panel.web import WebServer
 

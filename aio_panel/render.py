@@ -52,12 +52,25 @@ def resolve_media(name: str) -> Path:
     return p if p.is_absolute() else MEDIA_DIR / name
 
 
-def fit(im: Image.Image, zoom: int, ox: int, oy: int, bg: tuple) -> Image.Image:
+def fit(im: Image.Image, zoom: int, ox: int, oy: int, bg: tuple, angle: float = 0,
+        mode: str = "cover") -> Image.Image:
+    """Ölçekler (cover: ekranı kaplar, contain: tamamı sığar), saat yönünde `angle` derece döndürür,
+    kaydırıp 480x480'e oturtur. Cover modunda döndürmede yuvarlak ekranın içi boş kalmaz."""
     im = im.convert("RGBA")
     w, h = im.size
-    scale = SIZE / min(w, h) * zoom / 100.0
+    if mode == "contain-round":   # yuvarlak ekran: köşeler de daireye sığsın (köşegen = çap)
+        side = (w * w + h * h) ** 0.5
+    elif mode == "contain":
+        side = max(w, h)
+    else:
+        side = min(w, h)
+    scale = SIZE / side * zoom / 100.0
     nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
     im = im.resize((nw, nh), Image.Resampling.LANCZOS if scale < 1 else Image.Resampling.BICUBIC)
+    a = float(angle) % 360
+    if a:
+        im = im.rotate(-a, resample=Image.Resampling.BICUBIC, expand=True)
+        nw, nh = im.size
     canvas = Image.new("RGBA", (SIZE, SIZE), bg + (255,))
     canvas.paste(im, ((SIZE - nw) // 2 + int(ox), (SIZE - nh) // 2 + int(oy)), im)
     return canvas.convert("RGB")
@@ -72,7 +85,8 @@ def encode(im: Image.Image, quality: int) -> bytes:
 class Media:
     """Bir medya dosyasının 480x480 kareleri; bellekte JPEG (q=92) olarak saklanır."""
 
-    def __init__(self, path: Path, zoom: int = 100, ox: int = 0, oy: int = 0, bg: str = "#000000"):
+    def __init__(self, path: Path, zoom: int = 100, ox: int = 0, oy: int = 0, bg: str = "#000000",
+                 angle: float = 0):
         self.path = Path(path)
         self.frames: list[bytes] = []
         self.durations: list[float] = []
@@ -85,7 +99,7 @@ class Media:
                     continue
                 d = fr.info.get("duration", im.info.get("duration", 0)) or 0
                 d = (d * stride) / 1000.0
-                self.frames.append(encode(fit(fr.copy(), zoom, ox, oy, bgc), 92))
+                self.frames.append(encode(fit(fr.copy(), zoom, ox, oy, bgc, angle), 92))
                 self.durations.append(d if d >= 0.02 else (0.1 if n > 1 else 1.0))
         if not self.frames:
             raise ValueError("kare yok")
@@ -166,8 +180,17 @@ def render_overlay(widgets: list, values: dict, now: datetime | None = None) -> 
     return layer
 
 
-def compose(base_jpeg: bytes, overlay: Image.Image | None, dim: int) -> Image.Image:
-    im = Image.open(io.BytesIO(base_jpeg)).convert("RGB")
+def message_frame(text: str, bg: str = "#000000") -> Image.Image:
+    """Yansıtma yapılamadığında ekranda gösterilecek açıklama karesi."""
+    im = Image.new("RGB", (SIZE, SIZE), hex_rgb(bg, (0, 0, 0)))
+    d = ImageDraw.Draw(im)
+    d.multiline_text((SIZE // 2, SIZE // 2), text, font=font("segoe", 26), fill=(200, 205, 215),
+                     anchor="mm", align="center", spacing=8)
+    return im
+
+
+def compose(base: bytes | Image.Image, overlay: Image.Image | None, dim: int) -> Image.Image:
+    im = base.convert("RGB") if isinstance(base, Image.Image) else Image.open(io.BytesIO(base)).convert("RGB")
     if dim > 0:
         im = Image.blend(im, Image.new("RGB", im.size, (0, 0, 0)), max(0, min(80, dim)) / 100.0)
     if overlay is not None:
