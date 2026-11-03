@@ -16,6 +16,8 @@ each under its own license. Source code for every component is available at the 
 | Pillow | 12.x | MIT-CMU (HPND) | https://github.com/python-pillow/Pillow |
 | psutil | 7.x | BSD-3-Clause | https://github.com/giampaolo/psutil |
 | pystray | 0.19.x | LGPL-3.0 | https://github.com/moses-palmer/pystray |
+| pywebview (incl. Microsoft WebView2 SDK wrappers) | 6.x | BSD-3-Clause (WebView2 SDK: Microsoft, BSD-style) | https://github.com/r0x0r/pywebview |
+| bottle / proxy_tools | — | MIT | https://github.com/bottlepy/bottle |
 
 The MPL-2.0 components are distributed unmodified as compiled assemblies (`lib/`).
 pystray is shipped as plain `.py` files inside the installation folder (`_internal/pystray/`), so it can be
