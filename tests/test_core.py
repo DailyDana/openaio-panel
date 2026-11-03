@@ -181,3 +181,21 @@ def test_i18n_messages_and_reasons():
     assert render.widget_parts({"type": "clock", "format": "%A"}, {}, datetime(2026, 11, 3)) == ("", "Salı")
     assert i18n.resolve("en") == "en" and i18n.resolve("auto") in ("tr", "en")
     assert normalize({"ui": {"lang": "xx"}})["ui"]["lang"] == "auto"
+
+
+# ---------- eski "AIO Panel" ayarlarının taşınması ----------
+def test_legacy_settings_migrated(tmp_path, monkeypatch):
+    from aio_panel import config
+    old, new = tmp_path / "AIO-Panel", tmp_path / "OpenAIO-Panel"
+    (old / "media").mkdir(parents=True)
+    (old / "logs").mkdir()
+    (old / "config.json").write_text('{"lcd": {"brightness": 12}}', encoding="utf-8")
+    (old / "media" / "a.gif").write_bytes(b"GIF89a")
+    monkeypatch.setattr(config, "APP_DIR", new)
+    monkeypatch.setattr(config, "LEGACY_DIR", old)
+    config._migrate_legacy()
+    assert (new / "config.json").exists() and (new / "media" / "a.gif").exists()
+    assert not (new / "logs").exists() and (old / "config.json").exists()  # eski klasör yedek kalır
+    (new / "config.json").write_text("{}", encoding="utf-8")
+    config._migrate_legacy()  # ikinci kez dokunmaz
+    assert (new / "config.json").read_text(encoding="utf-8") == "{}"

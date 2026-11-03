@@ -1,4 +1,4 @@
-"""AIO Panel giriş noktası.
+"""OpenAIO Panel giriş noktası.
 
   pythonw main.py            -> gözcü: işçiyi başlatır; işçi çökerse fanları BIOS'a verip yeniden başlatır
   pythonw main.py --worker   -> asıl uygulama (LCD + sensör/fan + web paneli + tepsi simgesi)
@@ -29,7 +29,7 @@ def self_cmd(*args: str) -> list[str]:
         return [sys.executable, *args]
     return [sys.executable, str(ROOT / "main.py"), *args]
 
-from aio_panel.config import LOG_DIR  # noqa: E402
+from aio_panel.config import LOG_DIR, _migrate_legacy  # noqa: E402
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -70,7 +70,7 @@ def open_url(url: str) -> None:
 def supervise() -> int:
     setup_logging("gozcu")
     log = logging.getLogger("aio.gozcu")
-    if not single_instance("Global\\AIOPanelGozcu"):
+    if not single_instance("Global\\OpenAIOPanelGozcu"):
         log.info("zaten çalışıyor; panel açılıyor")
         show_panel()
         return 0
@@ -102,9 +102,9 @@ def restore() -> int:
 
 # ---------------- işçi ----------------
 def worker() -> int:
-    setup_logging("aio-panel")
+    setup_logging("openaio-panel")
     log = logging.getLogger("aio.main")
-    if not single_instance("Global\\AIOPanelIsci"):
+    if not single_instance("Global\\OpenAIOPanelIsci"):
         log.error("işçi zaten çalışıyor")
         return 0
     if not is_admin():
@@ -161,7 +161,7 @@ def worker() -> int:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(lambda it: t("tray_quit"), quit_all),
         )
-        icon = pystray.Icon("aio-panel", img, APP_NAME, menu)
+        icon = pystray.Icon("openaio-panel", img, APP_NAME, menu)
 
         def notify_update(ver):
             try:
@@ -187,7 +187,7 @@ def worker() -> int:
 
 
 PANEL_URL = "http://127.0.0.1:8787"
-WINDOW_TITLE = "AIO Panel"
+WINDOW_TITLE = APP_NAME
 
 
 def show_panel() -> None:
@@ -216,7 +216,7 @@ def panel_window(url: str = PANEL_URL) -> int:
     log = logging.getLogger("aio.pencere")
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
-    mtx = k32.CreateMutexW(None, False, "Local\\AIOPanelPencere")
+    mtx = k32.CreateMutexW(None, False, "Local\\OpenAIOPanelPencere")
     # 183: zaten var; 5: yükseltilmiş bir süreç oluşturmuş (erişim yok) -> pencere zaten açık
     if ctypes.get_last_error() in (183, 5) or not mtx:
         if _bring_existing_window():
@@ -247,7 +247,7 @@ def open_panel() -> int:
             return False
 
     if not up():
-        subprocess.run(["schtasks", "/run", "/tn", "AIO Panel"], creationflags=CREATE_NO_WINDOW)
+        subprocess.run(["schtasks", "/run", "/tn", APP_NAME], creationflags=CREATE_NO_WINDOW)
         for _ in range(40):
             time.sleep(0.5)
             if up():
@@ -259,6 +259,7 @@ def open_panel() -> int:
 
 
 if __name__ == "__main__":
+    _migrate_legacy()  # 0.1.x "AIO Panel" ayarları -> OpenAIO-Panel (bir kez)
     if "--open" in sys.argv:
         sys.exit(open_panel())
     if "--window" in sys.argv:

@@ -4,16 +4,18 @@ VSVersionInfo(
   kids=[
     StringFileInfo([StringTable('041F04B0', [
       StringStruct('CompanyName', 'DailyDana'),
-      StringStruct('FileDescription', 'AIO Panel - AIO LCD ekranı ve fan/pompa kontrolü'),
+      StringStruct('FileDescription', 'OpenAIO Panel - AIO LCD screen and fan/pump control'),
       StringStruct('FileVersion', '0.2.0'),
-      StringStruct('InternalName', 'AIOPanel'),
+      StringStruct('InternalName', 'OpenAIOPanel'),
       StringStruct('LegalCopyright', 'MIT License'),
-      StringStruct('OriginalFilename', 'AIOPanel.exe'),
-      StringStruct('ProductName', 'AIO Panel'),
+      StringStruct('OriginalFilename', 'OpenAIOPanel.exe'),
+      StringStruct('ProductName', 'OpenAIO Panel'),
       StringStruct('ProductVersion', '0.2.0')])]),
     VarFileInfo([VarStruct('Translation', [0x041F, 1200])])
   ]
 )
+
+
 
 
 

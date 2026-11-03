@@ -25,7 +25,7 @@ SKIP = {"netstandard.library", "microsoft.netcore.platforms", "microsoft.netfram
 
 def get(url: str) -> bytes:
     import time
-    req = urllib.request.Request(url, headers={"User-Agent": "aio-panel-build"})
+    req = urllib.request.Request(url, headers={"User-Agent": "openaio-panel-build"})
     for attempt in range(5):
         try:
             return urllib.request.urlopen(req, timeout=60).read()

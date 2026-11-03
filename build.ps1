@@ -1,6 +1,6 @@
 <#
-  AIO Panel sürüm derlemesi:  .\build.ps1 [-Version 0.1.0]
-  1) testler  2) simge  3) PyInstaller -> dist\AIOPanel  4) Inno Setup -> dist\AIO-Panel-Setup-<sürüm>.exe
+  OpenAIO Panel sürüm derlemesi:  .\build.ps1 [-Version 0.1.0]
+  1) testler  2) simge  3) PyInstaller -> dist\OpenAIOPanel  4) Inno Setup -> dist\OpenAIO-Panel-Setup-<sürüm>.exe
   Gerekenler: python (pillow psutil pythonnet pystray pyinstaller pytest), Inno Setup 6 (ISCC.exe)
 #>
 param([string]$Version = '0.1.0')
@@ -29,7 +29,7 @@ if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) bulunamadı" }
 & $iscc "/DAppVersion=$Version" installer\aio-panel.iss
 if ($LASTEXITCODE) { throw "Inno Setup başarısız" }
 
-$setup = Join-Path $root "dist\AIO-Panel-Setup-$Version.exe"
+$setup = Join-Path $root "dist\OpenAIO-Panel-Setup-$Version.exe"
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-"$hash  AIO-Panel-Setup-$Version.exe" | Set-Content "$setup.sha256" -Encoding ascii
+"$hash  OpenAIO-Panel-Setup-$Version.exe" | Set-Content "$setup.sha256" -Encoding ascii
 Write-Host "Hazır: $setup`nSHA256: $hash"

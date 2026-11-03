@@ -1,13 +1,27 @@
-"""Ayar dosyası: %APPDATA%\\AIO-Panel\\config.json (atomik yazma, eksik alanlar varsayılanla tamamlanır)."""
+"""Ayar dosyası: %APPDATA%\\OpenAIO-Panel\\config.json (atomik yazma, eksik alanlar varsayılanla tamamlanır)."""
 from __future__ import annotations
 
 import copy
 import json
 import os
+import shutil
 import threading
 from pathlib import Path
 
-APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "AIO-Panel"
+_APPDATA = Path(os.environ.get("APPDATA", str(Path.home())))
+APP_DIR = _APPDATA / "OpenAIO-Panel"
+LEGACY_DIR = _APPDATA / "AIO-Panel"   # 0.1.x sürümlerinin klasörü
+
+
+def _migrate_legacy() -> None:
+    """Eski "AIO Panel" ayarlarını/medyasını ilk açılışta kopyalar (eski klasör yedek olarak kalır).
+    Yalnızca program başlarken (main.py) çağrılır; içe aktarmada çalışmaz."""
+    if APP_DIR.exists() or not LEGACY_DIR.is_dir():
+        return
+    try:
+        shutil.copytree(LEGACY_DIR, APP_DIR, ignore=shutil.ignore_patterns("logs", "webview*", "diagnostics"))
+    except OSError:
+        pass
 MEDIA_DIR = APP_DIR / "media"
 LOG_DIR = APP_DIR / "logs"
 CONFIG_PATH = APP_DIR / "config.json"

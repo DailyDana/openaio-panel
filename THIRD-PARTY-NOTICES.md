@@ -1,6 +1,6 @@
 # Third-party notices
 
-AIO Panel itself is MIT-licensed (see `LICENSE`). The release bundles the following components,
+OpenAIO Panel itself is MIT-licensed (see `LICENSE`). The release bundles the following components,
 each under its own license. Source code for every component is available at the linked project.
 
 | Component | Version | License | Source |

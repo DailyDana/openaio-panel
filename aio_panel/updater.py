@@ -148,7 +148,7 @@ class Updater:
             if hashlib.sha256(data).hexdigest() != expected:
                 self._set(status="idle", error=t("upd_bad_hash"))
                 return
-            d = Path(tempfile.gettempdir()) / "AIO-Panel-update"
+            d = Path(tempfile.gettempdir()) / "OpenAIO-Panel-update"
             d.mkdir(exist_ok=True)
             path = d / Path(name).name
             path.write_bytes(data)

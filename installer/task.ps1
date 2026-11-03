@@ -1,9 +1,11 @@
 <#
-  AIO Panel kurulum yardımcısı (kurulum/kaldırma programı yönetici olarak çağırır).
+  OpenAIO Panel kurulum yardımcısı (kurulum/kaldırma programı yönetici olarak çağırır).
+    -Migrate                                             : eski "AIO Panel" (0.1.x) görevini ve işaretini temizler/taşır
     -Install -Exe <yol> [-User <DOMAIN\ad>] [-DisableTT] : oturum açılışı görevi (en yüksek ayrıcalık) oluşturur
-    -Uninstall                                           : görevi siler, TT görevini (devre dışıysa) geri açar
+    -Uninstall                                           : görevi siler, TT görevini (kurulum kapattıysa) geri açar
 #>
 param(
+    [switch]$Migrate,
     [switch]$Install,
     [switch]$Uninstall,
     [string]$Exe,
@@ -11,8 +13,23 @@ param(
     [switch]$DisableTT
 )
 $ErrorActionPreference = 'Stop'
-$TaskName = 'AIO Panel'
-$Marker = Join-Path $env:ProgramData 'AIO-Panel\tt-disabled-by-aio-panel'
+$TaskName   = 'OpenAIO Panel'
+$LegacyTask = 'AIO Panel'
+$Marker       = Join-Path $env:ProgramData 'OpenAIO-Panel\tt-disabled-by-openaio-panel'
+$LegacyMarker = Join-Path $env:ProgramData 'AIO-Panel\tt-disabled-by-aio-panel'
+
+if ($Migrate) {
+    # 0.1.x "AIO Panel" görevi: durdur ve sil (yenisi -Install ile kurulur)
+    Stop-ScheduledTask -TaskName $LegacyTask -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $LegacyTask -Confirm:$false -ErrorAction SilentlyContinue
+    # "TT'yi biz kapattık" işaretini taşı ki kaldırırken TT geri açılabilsin
+    if (Test-Path $LegacyMarker) {
+        New-Item -ItemType Directory -Force (Split-Path $Marker) | Out-Null
+        Move-Item $LegacyMarker $Marker -Force
+        Remove-Item (Split-Path $LegacyMarker) -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    exit 0
+}
 
 if ($Install) {
     if (-not (Test-Path $Exe)) { throw "exe bulunamadı: $Exe" }
@@ -27,7 +44,7 @@ if ($Install) {
                  -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
                  -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
-        -Settings $settings -Description 'AIO Panel: AIO LCD ekranı + fan/pompa kontrolü' -Force | Out-Null
+        -Settings $settings -Description 'OpenAIO Panel: AIO LCD screen + fan/pump control' -Force | Out-Null
 
     if ($DisableTT) {
         $tt = Get-ScheduledTask -TaskName 'TT RGB PLUS' -ErrorAction SilentlyContinue
@@ -42,12 +59,16 @@ if ($Install) {
 }
 
 if ($Uninstall) {
-    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-    if (Test-Path $Marker) {
-        Get-ScheduledTask -TaskName 'TT RGB PLUS' -ErrorAction SilentlyContinue | Enable-ScheduledTask | Out-Null
-        Remove-Item $Marker -Force
+    foreach ($n in $TaskName, $LegacyTask) {
+        Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    foreach ($m in $Marker, $LegacyMarker) {
+        if (Test-Path $m) {
+            Get-ScheduledTask -TaskName 'TT RGB PLUS' -ErrorAction SilentlyContinue | Enable-ScheduledTask | Out-Null
+            Remove-Item $m -Force
+        }
     }
     exit 0
 }
-throw "-Install ya da -Uninstall verin"
+throw "-Migrate, -Install ya da -Uninstall verin"

@@ -1,7 +1,7 @@
 """Sunucu tarafı metinleri (durum/hata mesajları, LCD uyarı karesi, tepsi menüsü) — Türkçe / İngilizce.
 
 Dil seçimi (config ui.lang): "tr" | "en" | "auto".
-"auto": kurulum programının yazdığı HKLM\\SOFTWARE\\AIO Panel\\Language, yoksa Windows arayüz dili.
+"auto": kurulum programının yazdığı HKLM\\SOFTWARE\\OpenAIO Panel\\Language, yoksa Windows arayüz dili.
 """
 from __future__ import annotations
 
@@ -71,13 +71,16 @@ DAYS = {
 
 
 def installer_lang() -> str | None:
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\AIO Panel") as k:
-            v = str(winreg.QueryValueEx(k, "Language")[0]).lower()
-            return v if v in ("tr", "en") else None
-    except OSError:
-        return None
+    import winreg
+    for key in (r"SOFTWARE\OpenAIO Panel", r"SOFTWARE\AIO Panel"):   # yeni ad, sonra eski (0.1.x)
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as k:
+                v = str(winreg.QueryValueEx(k, "Language")[0]).lower()
+                if v in ("tr", "en"):
+                    return v
+        except OSError:
+            continue
+    return None
 
 
 def windows_lang() -> str:

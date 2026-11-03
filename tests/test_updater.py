@@ -24,7 +24,7 @@ def test_versions():
 
 
 def test_pick_assets():
-    rel = {"assets": [{"name": "AIO-Panel-Setup-1.2.0.exe"}, {"name": "AIO-Panel-Setup-1.2.0.exe.sha256"},
+    rel = {"assets": [{"name": "OpenAIO-Panel-Setup-1.2.0.exe"}, {"name": "OpenAIO-Panel-Setup-1.2.0.exe.sha256"},
                       {"name": "source.zip"}]}
     exe, sha = updater.pick_assets(rel)
     assert exe["name"].endswith(".exe") and sha["name"].endswith(".sha256")
@@ -68,11 +68,11 @@ def fake(monkeypatch):
     payload = b"MZ fake installer"
     srv = _Srv(None, {})
     rel = {"tag_name": "v99.0.0", "body": "Yenilikler", "html_url": srv.base + "/rel",
-           "assets": [{"name": "AIO-Panel-Setup-99.0.0.exe", "browser_download_url": srv.base + "/dl/setup.exe"},
-                      {"name": "AIO-Panel-Setup-99.0.0.exe.sha256", "browser_download_url": srv.base + "/dl/setup.sha"}]}
+           "assets": [{"name": "OpenAIO-Panel-Setup-99.0.0.exe", "browser_download_url": srv.base + "/dl/setup.exe"},
+                      {"name": "OpenAIO-Panel-Setup-99.0.0.exe.sha256", "browser_download_url": srv.base + "/dl/setup.sha"}]}
     srv.release = rel
     srv.files = {"/dl/setup.exe": payload,
-                 "/dl/setup.sha": (hashlib.sha256(payload).hexdigest() + "  AIO-Panel-Setup-99.0.0.exe").encode()}
+                 "/dl/setup.sha": (hashlib.sha256(payload).hexdigest() + "  OpenAIO-Panel-Setup-99.0.0.exe").encode()}
     monkeypatch.setattr(updater, "API", srv.base + "/latest")
     monkeypatch.setattr(updater, "DOWNLOAD_PREFIX", srv.base + "/dl/")
     yield srv

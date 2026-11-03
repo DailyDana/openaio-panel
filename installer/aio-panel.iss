@@ -1,11 +1,15 @@
-; AIO Panel kurulum programı (Inno Setup 6.1+)
-; Derleme: build.ps1  (önce PyInstaller ile dist\AIOPanel oluşturulur)
+; OpenAIO Panel kurulum programı (Inno Setup 6.1+)
+; Derleme: build.ps1  (önce PyInstaller ile dist\OpenAIOPanel oluşturulur)
+; 0.1.x "AIO Panel" kurulumlarını yerinde yükseltir (aynı AppId): eski klasör/görev/kısayollar temizlenir.
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
-#define AppName "AIO Panel"
-#define AppExe "AIOPanel.exe"
+#define AppName "OpenAIO Panel"
+#define AppExe "OpenAIOPanel.exe"
+#define RepoUrl "https://github.com/DailyDana/openaio-panel"
+#define LegacyName "AIO Panel"
+#define LegacyExe "AIOPanel.exe"
 #define PawnIOUrl "https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe"
 
 [Setup]
@@ -14,17 +18,20 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=DailyDana
-AppPublisherURL=https://github.com/DailyDana/aio-panel
-AppSupportURL=https://github.com/DailyDana/aio-panel/issues
+AppPublisherURL={#RepoUrl}
+AppSupportURL={#RepoUrl}/issues
+AppUpdatesURL={#RepoUrl}/releases
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
+UsePreviousAppDir=no
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=AIO-Panel-Setup-{#AppVersion}
+OutputBaseFilename=OpenAIO-Panel-Setup-{#AppVersion}
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/max
@@ -61,13 +68,20 @@ Name: "disablett"; Description: "{cm:TaskDisableTT}"; GroupDescription: "{cm:Gro
 Name: "pawnio"; Description: "{cm:TaskPawnIO}"; GroupDescription: "{cm:GroupOptions}"; Check: not PawnIOInstalled
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; 0.1.x "AIO Panel" kalıntıları (program klasörü, Başlat menüsü grubu, masaüstü kısayolu)
+Type: filesandordirs; Name: "{autopf}\{#LegacyName}"
+Type: filesandordirs; Name: "{autoprograms}\{#LegacyName}"
+Type: files; Name: "{autodesktop}\{#LegacyName}.lnk"
+
 [Files]
-Source: "..\dist\AIOPanel\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\OpenAIOPanel\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "task.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
-; panel dili "Otomatik"te kurulumda seçilen dili kullanır (tr / en)
-Root: HKLM; Subkey: "Software\AIO Panel"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+; eski anahtarı kaldır; panel dili "Otomatik"te kurulumda seçilen dili kullanır (tr / en)
+Root: HKLM; Subkey: "Software\{#LegacyName}"; ValueType: none; Flags: deletekey
+Root: HKLM; Subkey: "Software\{#AppName}"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--open"; IconFilename: "{app}\{#AppExe}"
@@ -75,10 +89,11 @@ Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--open"; Tasks: desktopicon
 
 [Run]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\task.ps1"" -Migrate"; Flags: runhidden waituntilterminated
 Filename: "{tmp}\PawnIO_setup.exe"; Parameters: "-install"; StatusMsg: "{cm:InstallingPawnIO}"; Tasks: pawnio; Check: PawnIODownloaded; Flags: waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\task.ps1"" -Install -Exe ""{app}\{#AppExe}"" {code:TTFlag}"; StatusMsg: "{cm:SettingUpTask}"; Tasks: autostart; Flags: runhidden waituntilterminated
 ; görev varsa onunla (yönetici yetkisiyle) başlat, yoksa doğrudan
-Filename: "schtasks.exe"; Parameters: "/run /tn ""AIO Panel"""; Tasks: autostart; Flags: runhidden nowait
+Filename: "schtasks.exe"; Parameters: "/run /tn ""{#AppName}"""; Tasks: autostart; Flags: runhidden nowait
 Filename: "{app}\{#AppExe}"; Tasks: not autostart; Flags: nowait
 Filename: "{app}\{#AppExe}"; Parameters: "--open"; Description: "{cm:OpenPanel}"; Flags: postinstall nowait runasoriginaluser skipifsilent
 
@@ -141,13 +156,18 @@ begin
   end;
 end;
 
-{ Güncellemede çalışan kopyayı kapat; zorla kapatıldığı için fanları BIOS'a geri ver }
+{ Çalışan kopyayı (yeni ya da eski adlı) kapat; zorla kapatıldığı için fanları BIOS'a geri ver }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
+  Legacy: String;
 begin
   Result := '';
   Exec('taskkill.exe', '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec('taskkill.exe', '/F /IM {#LegacyExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Legacy := ExpandConstant('{autopf}\{#LegacyName}\{#LegacyExe}');
   if FileExists(ExpandConstant('{app}\{#AppExe}')) then
-    Exec(ExpandConstant('{app}\{#AppExe}'), '--restore', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{app}\{#AppExe}'), '--restore', '', SW_HIDE, ewWaitUntilTerminated, Code)
+  else if FileExists(Legacy) then
+    Exec(Legacy, '--restore', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;

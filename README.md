@@ -1,8 +1,8 @@
 <p align="center"><img src="assets/icon.png" width="96" alt=""></p>
 
-# AIO Panel
+# OpenAIO Panel
 
-A small Windows app that replaces **TT RGB Plus** for the LCD on Thermaltake AIO coolers, and adds
+An open-source Windows app that replaces **TT RGB Plus** for the LCD on Thermaltake AIO coolers, and adds
 fan/pump control through the motherboard. The settings panel opens in its own window (WebView2), in English
 or Turkish; it is also reachable in any browser at `http://127.0.0.1:8787`.
 
@@ -52,16 +52,16 @@ the release's `.sha256` file and installs it silently, keeping your previous ins
 
 ## Install
 
-1. Download `AIO-Panel-Setup-x.y.z.exe` from [Releases](../../releases) and run it.
+1. Download `OpenAIO-Panel-Setup-x.y.z.exe` from [Releases](../../releases) and run it.
 2. Keep the default options:
    - start at sign-in (runs elevated; needed for fan/temperature access)
    - stop TT RGB Plus from auto-starting (both cannot drive the LCD at the same time)
    - install the PawnIO driver if missing (downloaded from its [official release](https://pawnio.eu))
-3. The panel opens in its own window. Later: Start menu → **AIO Panel**, or the tray icon.
+3. The panel opens in its own window. Later: Start menu → **OpenAIO Panel**, or the tray icon.
    The language follows the installer (switch it any time from the top-right menu).
 
 Uninstalling removes the scheduled task, returns the fans to the BIOS and re-enables TT RGB Plus if the
-installer had disabled it. Your settings and media stay in `%APPDATA%\AIO-Panel`.
+installer had disabled it. Your settings and media stay in `%APPDATA%\OpenAIO-Panel`.
 
 ## LCD protocol (Toughliquid "AX")
 
@@ -83,7 +83,7 @@ Python 3.12+, Inno Setup 6.
 ```powershell
 pip install pillow psutil pythonnet pystray pywebview pyinstaller pytest
 python tools/fetch_lhm.py     # LibreHardwareMonitorLib + deps (net472) -> lib/
-.\build.ps1 -Version 0.1.0    # tests -> PyInstaller -> dist\AIO-Panel-Setup-0.1.0.exe
+.\build.ps1 -Version 0.2.0    # tests -> PyInstaller -> dist\OpenAIO-Panel-Setup-0.2.0.exe
 ```
 
 Run without packaging (elevated shell): `python main.py --worker` · restore BIOS fan control: `python main.py --restore`
@@ -91,17 +91,18 @@ Run without packaging (elevated shell): `python main.py --worker` · restore BIO
 ## License
 
 MIT. Bundled components and their licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-Not affiliated with Thermaltake.
+
+OpenAIO Panel is an independent project and is not affiliated with, endorsed by or supported by Thermaltake. Thermaltake, Toughliquid and Floe are trademarks of their owner and are used here only to describe hardware compatibility.
 
 ---
 
 ## Türkçe
 
-Thermaltake AIO soğutucuların LCD ekranı için **TT RGB Plus yerine** kullanılabilen hafif bir program.
+Thermaltake AIO soğutucuların LCD ekranı için **TT RGB Plus yerine** kullanılabilen açık kaynak, hafif bir program. Thermaltake ile bağlantısı yoktur.
 Anakart üzerinden fan ve pompa kontrolü de yapar. Ayarlar tarayıcıda açılan yerel bir panelden yapılır.
 
-**Kurulum:** [Releases](../../releases) sayfasından `AIO-Panel-Setup-x.y.z.exe` dosyasını indirip çalıştırın,
-varsayılan seçenekleri bırakın. Panel kurulumdan sonra kendi penceresinde açılır (Türkçe/İngilizce, sağ üstten değiştirilir); daha sonra Başlat menüsünden **AIO Panel**
+**Kurulum:** [Releases](../../releases) sayfasından `OpenAIO-Panel-Setup-x.y.z.exe` dosyasını indirip çalıştırın,
+varsayılan seçenekleri bırakın. Panel kurulumdan sonra kendi penceresinde açılır (Türkçe/İngilizce, sağ üstten değiştirilir); daha sonra Başlat menüsünden **OpenAIO Panel**
 ya da sistem tepsisindeki simgeden ulaşılır.
 
 **Özellikler:** GIF/görsel oynatma ve derece derece döndürme, monitör ya da pencere yansıtma, ekrana sıcaklık/saat/yazı

@@ -43,6 +43,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/AIO-Panel-Setup-${{ steps.v.outputs.version }}.exe
-            dist/AIO-Panel-Setup-${{ steps.v.outputs.version }}.exe.sha256
+            dist/OpenAIO-Panel-Setup-${{ steps.v.outputs.version }}.exe
+            dist/OpenAIO-Panel-Setup-${{ steps.v.outputs.version }}.exe.sha256
           draft: true

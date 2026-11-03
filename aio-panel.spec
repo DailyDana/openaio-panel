@@ -1,4 +1,4 @@
-# PyInstaller tanımı: pyinstaller --noconfirm aio-panel.spec  ->  dist/AIOPanel/AIOPanel.exe
+# PyInstaller tanımı: pyinstaller --noconfirm aio-panel.spec  ->  dist/OpenAIOPanel/OpenAIOPanel.exe
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
@@ -31,10 +31,10 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name="AIOPanel",
+    name="OpenAIOPanel",
     console=False,
     icon="assets/icon.ico",
     version="version_info.txt",
     uac_admin=False,   # yetki, zamanlanmış görevin "en yüksek ayrıcalık" ayarından gelir
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="AIOPanel")
+coll = COLLECT(exe, a.binaries, a.datas, name="OpenAIOPanel")

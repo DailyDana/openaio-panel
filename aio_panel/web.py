@@ -32,7 +32,7 @@ def safe_name(name: str) -> str:
 
 def make_handler(app):
     class H(BaseHTTPRequestHandler):
-        server_version = "AIOPanel/1"
+        server_version = "OpenAIOPanel/1"
 
         def log_message(self, fmt, *args):  # sessiz
             pass
@@ -83,7 +83,7 @@ def make_handler(app):
             if u.path == "/api/diagnostics":
                 from . import diag
                 body = json.dumps(diag.collect(app.state()), ensure_ascii=False, indent=2).encode("utf-8")
-                fname = time.strftime("aio-panel-diagnostics-%Y%m%d-%H%M%S.json")
+                fname = time.strftime("openaio-panel-diagnostics-%Y%m%d-%H%M%S.json")
                 return self._send(200, body, "application/json; charset=utf-8",
                                   {"Content-Disposition": f'attachment; filename="{fname}"'})
             if u.path == "/api/monitors":
@@ -144,13 +144,13 @@ def make_handler(app):
                     dst.write_bytes(data)
                     return self._json({"name": dst.name})
                 if u.path == "/api/diagnostics/save":
-                    # panel penceresi (WebView2) dosya indirmez: %APPDATA%\AIO-Panel\diagnostics'e kaydet, Gezgin'de göster
+                    # panel penceresi (WebView2) dosya indirmez: %APPDATA%\OpenAIO-Panel\diagnostics'e kaydet, Gezgin'de göster
                     import subprocess
                     from . import diag
                     from .config import APP_DIR
                     d = APP_DIR / "diagnostics"
                     d.mkdir(parents=True, exist_ok=True)
-                    f = d / time.strftime("aio-panel-diagnostics-%Y%m%d-%H%M%S.json")
+                    f = d / time.strftime("openaio-panel-diagnostics-%Y%m%d-%H%M%S.json")
                     f.write_text(json.dumps(diag.collect(app.state()), ensure_ascii=False, indent=2), encoding="utf-8")
                     subprocess.Popen(["explorer.exe", "/select,", str(f)], creationflags=0x08000000)
                     return self._json({"path": str(f)})
