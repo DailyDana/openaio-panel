@@ -17,6 +17,13 @@ from .i18n import t
 
 VID, PID = 0x264A, 0x2328
 WIDTH = HEIGHT = 480
+
+# Desteklenen ekranlar (USB PID -> bilgi). Yalnızca bunlara komut gönderilir.
+# TT RGB Plus aynı "AX" sınıfını Toughliquid Ultra ve Floe RC Ultra (CPU ekranı) için kullanıyor.
+# Test edilen: bir adet Toughliquid Ultra, yazılım 1.0.5.4. Aynı ürünlerin "HKC" panelli partileri farklı protokol kullanır.
+KNOWN_DEVICES = {
+    0x2328: {"name": 'Toughliquid Ultra / Floe RC Ultra CPU (2.1" LCD, "AX")', "protocol": "ax", "tested": True},
+}
 REPORT_LEN = 1024
 CHUNK = REPORT_LEN - 8  # 1016
 
@@ -75,6 +82,10 @@ class LcdError(OSError):
     pass
 
 
+class LcdUnsupported(LcdError):
+    """Cihaz bulundu ama beklenen protokolle konuşmuyor (ör. farklı panel tedarikçili üretim partisi)."""
+
+
 def packetize(jpeg: bytes) -> list[bytes]:
     """Bir JPEG'i cihazın beklediği 1024 baytlık çıkış raporlarına böler."""
     if not jpeg:
@@ -91,8 +102,9 @@ def packetize(jpeg: bytes) -> list[bytes]:
     return out
 
 
-def find_device_paths(vid: int = VID, pid: int = PID) -> list[str]:
-    tag = f"vid_{vid:04x}&pid_{pid:04x}"
+def find_device_paths(vid: int = VID, pid: int | None = PID) -> list[str]:
+    """Belirtilen VID (ve PID; None ise tüm PID'ler) için HID arayüz yolları."""
+    tag = f"vid_{vid:04x}&pid_{pid:04x}" if pid is not None else f"vid_{vid:04x}&"
     h = setupapi.SetupDiGetClassDevsW(ctypes.byref(GUID_HID), None, None, 0x12)  # PRESENT|DEVICEINTERFACE
     if h == INVALID_HANDLE:
         return []
@@ -119,6 +131,74 @@ def find_device_paths(vid: int = VID, pid: int = PID) -> list[str]:
     return paths
 
 
+def check_firmware_reply(fw: bytes) -> bool:
+    """AX ekranının sürüm cevabı: ilk bayt 0x0A, 6. bayttan itibaren "1.0.5.4" gibi ASCII sürüm."""
+    import re
+    if len(fw) < 16 or fw[0] != 0x0A:
+        return False
+    ver = fw[6:16].split(b"\0")[0]
+    return re.fullmatch(rb"\d+(\.\d+){1,3}", ver) is not None
+
+
+def parse_screen_info(info: bytes) -> tuple[int, int] | None:
+    """GetFeature 07 1a cevabı: 07 .. .. .. .. .. .. W_lo W_hi H_lo H_hi ..  ->  (W, H) ya da None."""
+    if len(info) < 11 or info[0] != 0x07:
+        return None
+    w = int.from_bytes(info[7:9], "little")
+    h = int.from_bytes(info[9:11], "little")
+    if not (64 <= w <= 2048 and 64 <= h <= 2048):
+        return None
+    return w, h
+
+
+# ---------------- Thermaltake HID taraması (salt okunur, tanılama için) ----------------
+class HIDP_CAPS(ctypes.Structure):
+    _fields_ = [("Usage", W.USHORT), ("UsagePage", W.USHORT), ("InputReportByteLength", W.USHORT),
+                ("OutputReportByteLength", W.USHORT), ("FeatureReportByteLength", W.USHORT),
+                ("Reserved", W.USHORT * 17), ("rest", W.USHORT * 10)]
+
+
+hid.HidD_GetProductString.argtypes = [W.HANDLE, ctypes.c_void_p, W.ULONG]
+hid.HidD_GetManufacturerString.argtypes = [W.HANDLE, ctypes.c_void_p, W.ULONG]
+hid.HidD_GetPreparsedData.argtypes = [W.HANDLE, ctypes.POINTER(ctypes.c_void_p)]
+hid.HidD_FreePreparsedData.argtypes = [ctypes.c_void_p]
+hid.HidP_GetCaps.argtypes = [ctypes.c_void_p, ctypes.POINTER(HIDP_CAPS)]
+
+
+def scan_vendor(vid: int = VID) -> list[dict]:
+    """Bu üreticinin tüm HID arayüzleri. Cihazlar YALNIZCA SORGU erişimiyle (0) açılır: komut gönderilmez."""
+    import re
+    out = []
+    for path in find_device_paths(vid, None):
+        m = re.search(r"pid_([0-9a-f]{4})", path.lower())
+        pid = int(m.group(1), 16) if m else 0
+        d = {"pid": f"{pid:04X}", "supported": pid in KNOWN_DEVICES,
+             "model": KNOWN_DEVICES.get(pid, {}).get("name", ""), "product": "", "manufacturer": ""}
+        h = k32.CreateFileW(path, 0, FILE_SHARE_RW, None, OPEN_EXISTING, 0, None)
+        if h not in (None, INVALID_HANDLE):
+            try:
+                buf = ctypes.create_unicode_buffer(128)
+                if hid.HidD_GetProductString(h, buf, ctypes.sizeof(buf)):
+                    d["product"] = buf.value
+                buf = ctypes.create_unicode_buffer(128)
+                if hid.HidD_GetManufacturerString(h, buf, ctypes.sizeof(buf)):
+                    d["manufacturer"] = buf.value
+                pp = ctypes.c_void_p()
+                if hid.HidD_GetPreparsedData(h, ctypes.byref(pp)):
+                    caps = HIDP_CAPS()
+                    hid.HidP_GetCaps(pp, ctypes.byref(caps))
+                    hid.HidD_FreePreparsedData(pp)
+                    d.update(usage_page=f"{caps.UsagePage:04X}", usage=f"{caps.Usage:04X}",
+                             input_len=caps.InputReportByteLength, output_len=caps.OutputReportByteLength,
+                             feature_len=caps.FeatureReportByteLength)
+            finally:
+                k32.CloseHandle(h)
+        mi = re.search(r"&mi_([0-9a-f]{2})", path.lower())
+        d["interface"] = int(mi.group(1), 16) if mi else None
+        out.append(d)
+    return out
+
+
 class AxLcd:
     """Tek bir AX LCD bağlantısı. Tüm çağrılar aynı iş parçacığından yapılmalı (kilit yine de var)."""
 
@@ -128,15 +208,21 @@ class AxLcd:
         self.handle = None
         self.event = None
         self.firmware = ""
+        self.width = WIDTH
+        self.height = HEIGHT
+        self.pid = None
         self.lock = threading.Lock()
 
     # --- bağlantı ---
     def open(self) -> None:
         if self.path is None:
-            paths = find_device_paths()
-            if not paths:
+            for pid in KNOWN_DEVICES:
+                paths = find_device_paths(VID, pid)
+                if paths:
+                    self.path, self.pid = paths[0], pid
+                    break
+            else:
                 raise LcdError(2, t("lcd_not_found"))
-            self.path = paths[0]
         h = k32.CreateFileW(self.path, GENERIC_RW, FILE_SHARE_RW, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
         if h in (None, INVALID_HANDLE):
             err = ctypes.get_last_error()
@@ -191,19 +277,25 @@ class AxLcd:
 
     # --- yüksek seviye ---
     def init(self, brightness: int = 66) -> dict:
+        # 1) yalnızca OKU: sürüm cevabı "0a .. .. .. .. .. 1.0.5.4" biçiminde olmalı; değilse hiç yazma yapma
         fw = self.get_feature(0x0A)
+        if not check_firmware_reply(fw):
+            raise LcdUnsupported(0, t("lcd_unsupported", info=fw[:16].hex()))
         self.firmware = fw[6:16].split(b"\0")[0].decode("ascii", "replace")
+        # 2) hazırlık + ekran bilgisi (çözünürlük cihazdan)
         self.set_feature(b"\x03\x1a")
         info = self.get_feature(0x07, b"\x1a")
-        w = int.from_bytes(info[7:9], "little")
-        h = int.from_bytes(info[9:11], "little")
+        size = parse_screen_info(info)
+        if size is None:
+            raise LcdUnsupported(0, t("lcd_unsupported", info=info[:16].hex()))
+        self.width, self.height = size
         self.set_brightness(brightness)
-        return {"firmware": self.firmware, "width": w, "height": h}
+        return {"firmware": self.firmware, "width": self.width, "height": self.height, "pid": self.pid}
 
     def set_brightness(self, value: int) -> None:
         v = max(0, min(100, int(value)))
-        self.set_feature(bytes([0x03, 0x0C, v, 0, 0, 0, 0]) + WIDTH.to_bytes(2, "little")
-                         + HEIGHT.to_bytes(2, "little") + b"\x04\x05")
+        self.set_feature(bytes([0x03, 0x0C, v, 0, 0, 0, 0]) + self.width.to_bytes(2, "little")
+                         + self.height.to_bytes(2, "little") + b"\x04\x05")
 
     def poll(self) -> bytes:
         return self.get_feature(0x0F)

@@ -20,7 +20,7 @@ FROZEN = getattr(sys, "frozen", False)
 ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
 if not FROZEN:
     sys.path.insert(0, str(ROOT))
-__version__ = "0.1.1"
+from aio_panel.version import APP_NAME, __version__  # noqa: E402
 
 
 def self_cmd(*args: str) -> list[str]:
@@ -146,14 +146,31 @@ def worker() -> int:
             cfg = dict(cfg, lcd=dict(cfg["lcd"], enabled=not cfg["lcd"]["enabled"]))
             app.apply_config(cfg)
 
+        def install_update(icon, _item):
+            app.updater.install()
+
+        def update_label(_item):
+            return t("tray_update", ver=app.updater.snapshot().get("latest") or "")
+
         menu = pystray.Menu(
             pystray.MenuItem(lambda it: t("tray_open"), lambda i, it: show_panel(), default=True),
             pystray.MenuItem(lambda it: t("tray_browser"), lambda i, it: open_url(url)),
             pystray.MenuItem(lambda it: t("tray_lcd"), toggle_lcd, checked=lambda it: app.config()["lcd"]["enabled"]),
+            pystray.MenuItem(update_label, install_update,
+                             visible=lambda it: bool(app.updater.snapshot().get("available"))),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(lambda it: t("tray_quit"), quit_all),
         )
-        icon = pystray.Icon("aio-panel", img, "AIO Panel", menu)
+        icon = pystray.Icon("aio-panel", img, APP_NAME, menu)
+
+        def notify_update(ver):
+            try:
+                icon.notify(t("upd_body"), t("upd_title", app=APP_NAME, ver=ver))
+                icon.update_menu()
+            except Exception:  # noqa: BLE001
+                log.exception("bildirim gösterilemedi")
+
+        app.updater.on_new = notify_update
         icon.run()
     except Exception:  # noqa: BLE001
         log.exception("tepsi simgesi açılamadı; simgesiz çalışılıyor")

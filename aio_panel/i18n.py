@@ -11,11 +11,22 @@ _lang = "en"
 
 MSG: dict[str, tuple[str, str]] = {
     # LCD
-    "lcd_not_found": ("LCD bulunamadı (USB 264A:2328)", "LCD not found (USB 264A:2328)"),
+    "lcd_not_found": ("Desteklenen bir LCD bulunamadı", "No supported LCD found"),
+    # güncelleme
+    "upd_title": ("{app} {ver} çıktı", "{app} {ver} is available"),
+    "upd_body": ("Güncellemek için paneli aç.", "Open the panel to update."),
+    "upd_no_asset": ("sürümde kurulum dosyası yok", "the release has no installer"),
+    "upd_no_hash": ("sürümde SHA-256 dosyası yok; güvenlik için kurulmadı", "the release has no SHA-256 file; not installed for safety"),
+    "upd_bad_hash": ("indirilen dosyanın SHA-256 değeri tutmuyor", "SHA-256 of the download does not match"),
+    "upd_bad_url": ("beklenmeyen indirme adresi", "unexpected download address"),
+    "upd_dev": ("geliştirme kopyasında otomatik kurulum yok; sürüm sayfasından indir", "no auto-install in a development copy; download from the release page"),
+    "tray_update": ("{ver} sürümüne güncelle", "Update to {ver}"),
     "lcd_open_failed": ("LCD açılamadı (hata {err})", "Could not open the LCD (error {err})"),
     "lcd_write": ("LCD yazma hatası {err}", "LCD write error {err}"),
     "lcd_timeout": ("LCD yazma zaman aşımı", "LCD write timed out"),
     "lcd_feature": ("LCD komutu başarısız", "LCD command failed"),
+    "lcd_unsupported": ("Ekran tanındı ama bu sürümü desteklenmiyor (cevap {info}). Hakkında sekmesinden tanılama dosyası oluşturup paylaşırsan eklenebilir.",
+                        "Screen found but this revision is not supported (reply {info}). Create a diagnostics file in the About tab and share it so it can be added."),
     "tt_running": ("TT RGB Plus açık: ekranı o kullanıyor", "TT RGB Plus is running and is using the screen"),
     "file_missing": ("dosya yok: {name}", "file not found: {name}"),
     "media_failed": ("medya açılamadı: {e}", "could not open media: {e}"),

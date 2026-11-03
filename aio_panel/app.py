@@ -12,7 +12,7 @@ import psutil
 from . import capture, fans, i18n
 from .i18n import t
 from .config import ConfigStore
-from .lcd import AxLcd, LcdError
+from .lcd import AxLcd, LcdError, LcdUnsupported, scan_vendor
 from .render import (FrameTimer, Media, blank, compose, encode, fit, hex_rgb, message_frame, render_overlay,
                      resolve_media, rotate)
 
@@ -38,6 +38,8 @@ class App:
                            "tt_running": False, "media": "", "frames": 0}
         self.preview: bytes | None = None
         self.threads: list[threading.Thread] = []
+        from .updater import Updater, frozen
+        self.updater = Updater(lambda: self.config(), frozen())
 
     # ---------- ayar ----------
     def config(self) -> dict:
@@ -61,6 +63,7 @@ class App:
                 "fan_status": self.fan_status,
                 "hw": dict(self.hw_status),
                 "lcd": dict(self.lcd_status),
+                "update": self.updater.snapshot(),
             }
 
     @staticmethod
@@ -89,6 +92,8 @@ class App:
             t = threading.Thread(target=self._guard, args=(fn, name), name=name, daemon=True)
             t.start()
             self.threads.append(t)
+        # güncelleme denetimi kritik değil: çökerse süreci kapatma
+        threading.Thread(target=self.updater.loop, args=(self.stop,), name="update", daemon=True).start()
 
     def shutdown(self, timeout: float = 5.0) -> None:
         self.stop.set()
@@ -234,11 +239,24 @@ class App:
         mirror_hwnd = 0
         mirror_lookup = 0.0
         mirror_ok = True
+        size = (480, 480)
+        scanned = 0.0
+        missing_logged = False
+        unsupported_until = 0.0
 
         while not self.stop.is_set():
             now = time.monotonic()
             cfg = self.config()
             lc = cfg["lcd"]
+            if now - scanned > 30 or (scanned and lcd is None and now - scanned > 10):
+                scanned = now
+                try:
+                    self._set_lcd(devices=scan_vendor())
+                except Exception as e:  # noqa: BLE001
+                    log.warning("cihaz taraması: %s", e)
+            if now < unsupported_until:
+                self.stop.wait(1)
+                continue
             if now - tt_checked > 5:
                 tt_checked = now
                 tt = self._tt_running()
@@ -257,8 +275,12 @@ class App:
                     info = lcd.init(lc["brightness"] if lc["enabled"] else 0)
                     brightness_sent = lc["brightness"] if lc["enabled"] else 0
                     blank_sent = False
+                    missing_logged = False
+                    size = (info["width"], info["height"])
+                    media_key = None
                     log.info("LCD bağlandı: %s", info)
-                    self._set_lcd(connected=True, error="", firmware=info["firmware"])
+                    self._set_lcd(connected=True, error="", unsupported=False, firmware=info["firmware"],
+                                  width=size[0], height=size[1])
                 want_b = lc["brightness"] if lc["enabled"] else 0
                 if want_b != brightness_sent:
                     lcd.set_brightness(want_b)
@@ -269,11 +291,14 @@ class App:
 
                 if not lc["enabled"]:
                     if not blank_sent:
-                        lcd.send_jpeg(encode(rotate(compose(blank("#000000").frames[0], None, 0), 0), 60))
+                        lcd.send_jpeg(encode(compose(blank("#000000", size).frames[0], None, 0), 60))
                         blank_sent = True
                     self.stop.wait(0.5)
                     continue
                 blank_sent = False
+
+                # kare olmayan ekranda 90/270 derece montaj döndürmesi çözünürlüğü bozar: yok say
+                rot = lc["rotate"] if size[0] == size[1] or lc["rotate"] in (0, 180) else 0
 
                 if lc["source"] in ("monitor", "window"):
                     # ---- ekran / pencere yansıtma ----
@@ -300,7 +325,7 @@ class App:
                             label = mr["window_title"] or mr["window_exe"]
                         base = fit(capture.prescale(src), lc["zoom"], lc["offset_x"], lc["offset_y"],
                                    hex_rgb(lc["background"], (0, 0, 0)), lc["angle"],
-                                   "contain-round" if mr["fit"] == "contain" and lc["round_preview"] else mr["fit"])
+                                   "contain-round" if mr["fit"] == "contain" and lc["round_preview"] else mr["fit"], size)
                         mirror_ok, err = True, ""
                     except Exception as e:  # noqa: BLE001
                         if mirror_ok:
@@ -308,7 +333,7 @@ class App:
                         mirror_ok, err = False, t("mirror", e=e)
                         if mirror_hwnd and not capture.user32.IsWindow(mirror_hwnd):
                             mirror_hwnd = 0
-                        base = message_frame(t("mirror_frame", e=e), lc["background"])
+                        base = message_frame(t("mirror_frame", e=e), lc["background"], size)
                         label = ""
                     self._set_lcd(media=label, frames=0, error=err, angle=lc["angle"])
                     ov = cfg["overlay"]
@@ -318,10 +343,10 @@ class App:
                         if okey != overlay_key:
                             with self.lock:
                                 vals = self.values
-                            overlay = render_overlay(ov["widgets"], vals, datetime.now())
+                            overlay = render_overlay(ov["widgets"], vals, datetime.now(), size)
                             overlay_key = okey
                     img = compose(base, overlay if use_ov else None, int(ov.get("dim", 0)))
-                    lcd.send_jpeg(encode(rotate(img, lc["rotate"]), lc["jpeg_quality"]))
+                    lcd.send_jpeg(encode(rotate(img, rot), lc["jpeg_quality"]))
                     if now - last_preview > 0.5:
                         self.preview = encode(img, 80)
                         last_preview = now
@@ -339,18 +364,18 @@ class App:
                     mtime = path.stat().st_mtime if path else 0
                 except OSError:
                     mtime = -1
-                key = (str(path), mtime, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"], lc["angle"])
+                key = (str(path), mtime, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"], lc["angle"], size)
                 if key != media_key:
                     media_key = key
                     final_cache.clear()
                     try:
                         media = Media(path, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"],
-                                      lc["angle"]) \
-                            if path and mtime >= 0 else blank(lc["background"])
+                                      lc["angle"], size) \
+                            if path and mtime >= 0 else blank(lc["background"], size)
                         err = "" if path is None or mtime >= 0 else t("file_missing", name=name)
                     except Exception as e:  # noqa: BLE001
                         log.warning("medya yüklenemedi %s: %s", path, e)
-                        media, err = blank(lc["background"]), t("media_failed", e=e)
+                        media, err = blank(lc["background"], size), t("media_failed", e=e)
                     timer = FrameTimer(media)
                     self._set_lcd(media=name or "", frames=len(media.frames), error=err, angle=lc["angle"])
 
@@ -368,15 +393,15 @@ class App:
                     if okey != overlay_key:
                         with self.lock:
                             vals = self.values
-                        overlay = render_overlay(ov["widgets"], vals, datetime.now())
+                        overlay = render_overlay(ov["widgets"], vals, datetime.now(), size)
                         overlay_key = okey
                     img = compose(media.frames[i], overlay, int(ov.get("dim", 0)))
-                    out = encode(rotate(img, lc["rotate"]), lc["jpeg_quality"])
+                    out = encode(rotate(img, rot), lc["jpeg_quality"])
                     if now - last_preview > 0.5:
                         self.preview = encode(img, 80)
                         last_preview = now
                 else:
-                    ck = (lc["rotate"], lc["jpeg_quality"], int(ov.get("dim", 0)))
+                    ck = (rot, lc["jpeg_quality"], int(ov.get("dim", 0)))
                     if ck != cache_key:
                         final_cache.clear()
                         cache_key = ck
@@ -394,14 +419,25 @@ class App:
                 if now - fps_t >= 2:
                     self._set_lcd(fps=round(fps_n / (now - fps_t), 1))
                     fps_n, fps_t = 0, now
+            except LcdUnsupported as e:
+                # ekran tanındı ama beklenen protokolü konuşmuyor: ona tekrar tekrar komut gönderme
+                log.warning("LCD desteklenmiyor: %s", e)
+                self._set_lcd(connected=False, unsupported=True, error=str(e), fps=0.0)
+                if lcd:
+                    lcd.close()
+                lcd = None
+                unsupported_until = time.monotonic() + 60
             except LcdError as e:
-                log.warning("LCD hatası: %s", e)
+                not_found = getattr(e, "errno", None) == 2 and not (lcd and lcd.is_open)
+                if not not_found or not missing_logged:
+                    log.warning("LCD hatası: %s", e)
+                missing_logged = missing_logged or not_found
                 self._set_lcd(connected=False, error=str(e), fps=0.0)
                 if lcd:
                     lcd.close()
                 lcd = None
                 brightness_sent = None
-                self.stop.wait(3)
+                self.stop.wait(5 if not_found else 3)
             except Exception as e:  # noqa: BLE001
                 log.exception("LCD döngüsünde beklenmeyen hata")
                 self._set_lcd(error=t("error", e=e))

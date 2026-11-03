@@ -22,14 +22,33 @@ or Turkish; it is also reachable in any browser at `http://127.0.0.1:8787`.
 
 ## Supported hardware
 
-| | |
-|---|---|
-| LCD | Thermaltake **Toughliquid Ultra** LCD (USB `264A:2328`, reported as "AX", 480×480). Tested on firmware 1.0.5.4. |
-| Fans / temperatures | Anything LibreHardwareMonitor supports (most Intel/AMD boards, Intel/AMD/NVIDIA GPUs) |
-| OS | Windows 10/11 x64 |
+**Fans and temperatures** work on most PCs regardless of the cooler brand: anything LibreHardwareMonitor
+supports (most Intel/AMD boards, Intel/AMD/NVIDIA GPUs), as long as the pump and fans are plugged into
+motherboard headers. Windows 10/11 x64.
 
-Other Thermaltake LCDs (LCD Panel Kit, Floe/TH Ultra, ...) use different protocols and are **not supported yet**.
-If you own one, open an issue — a USB capture of TT RGB Plus is usually enough to add it.
+**LCD screens** (Thermaltake, USB vendor `264A`):
+
+| Cooler | Screen | Status |
+|---|---|---|
+| Toughliquid Ultra 240 / 280 / 360 / 420 (incl. RGB) | 2.1" round, 480×480, `264A:2328` "AX" | ✅ tested (one unit, firmware 1.0.5.4) |
+| Floe RC Ultra 240 / 360 — CPU block | same 2.1" "AX" screen | 🟡 should work (same driver class in TT RGB Plus), untested |
+| Floe RC Ultra — memory block | 3.9" | ❌ not yet (sibling protocol, needs an owner to test) |
+| Floe Ultra, TH V2/V3 Ultra, MAGFloe Ultra, LCD kits, ... | various | ❌ different protocols |
+
+Some later production batches of the same coolers use an "HKC" screen with a different protocol. The app
+recognises this (it only reads the firmware reply first and never sends commands to a screen it does not
+understand) and shows a message instead.
+
+**Help add your screen:** open the **About** tab → *Create diagnostics file* → attach it to a
+[new issue](../../issues/new). The file lists Thermaltake USB devices and their report sizes; it contains no
+serial numbers, user names or file paths. A USB capture of TT RGB Plus sending an image (Wireshark + USBPcap)
+helps the most.
+
+## Updates
+
+The app checks GitHub for a newer published release once a day (can be turned off in **About**). When one is
+available it shows a banner and a tray notification; *Update now* downloads the installer, verifies it against
+the release's `.sha256` file and installs it silently, keeping your previous installer choices.
 
 ## Install
 

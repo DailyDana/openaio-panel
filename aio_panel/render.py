@@ -53,26 +53,27 @@ def resolve_media(name: str) -> Path:
 
 
 def fit(im: Image.Image, zoom: int, ox: int, oy: int, bg: tuple, angle: float = 0,
-        mode: str = "cover") -> Image.Image:
+        mode: str = "cover", size: tuple = (SIZE, SIZE)) -> Image.Image:
     """Ölçekler (cover: ekranı kaplar, contain: tamamı sığar), saat yönünde `angle` derece döndürür,
     kaydırıp 480x480'e oturtur. Cover modunda döndürmede yuvarlak ekranın içi boş kalmaz."""
     im = im.convert("RGBA")
     w, h = im.size
+    W, H = size
     if mode == "contain-round":   # yuvarlak ekran: köşeler de daireye sığsın (köşegen = çap)
-        side = (w * w + h * h) ** 0.5
+        scale = min(W, H) / (w * w + h * h) ** 0.5
     elif mode == "contain":
-        side = max(w, h)
+        scale = min(W / w, H / h)
     else:
-        side = min(w, h)
-    scale = SIZE / side * zoom / 100.0
+        scale = max(W / w, H / h)
+    scale *= zoom / 100.0
     nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
     im = im.resize((nw, nh), Image.Resampling.LANCZOS if scale < 1 else Image.Resampling.BICUBIC)
     a = float(angle) % 360
     if a:
         im = im.rotate(-a, resample=Image.Resampling.BICUBIC, expand=True)
         nw, nh = im.size
-    canvas = Image.new("RGBA", (SIZE, SIZE), bg + (255,))
-    canvas.paste(im, ((SIZE - nw) // 2 + int(ox), (SIZE - nh) // 2 + int(oy)), im)
+    canvas = Image.new("RGBA", (W, H), bg + (255,))
+    canvas.paste(im, ((W - nw) // 2 + int(ox), (H - nh) // 2 + int(oy)), im)
     return canvas.convert("RGB")
 
 
@@ -86,7 +87,7 @@ class Media:
     """Bir medya dosyasının 480x480 kareleri; bellekte JPEG (q=92) olarak saklanır."""
 
     def __init__(self, path: Path, zoom: int = 100, ox: int = 0, oy: int = 0, bg: str = "#000000",
-                 angle: float = 0):
+                 angle: float = 0, size: tuple = (SIZE, SIZE)):
         self.path = Path(path)
         self.frames: list[bytes] = []
         self.durations: list[float] = []
@@ -99,7 +100,7 @@ class Media:
                     continue
                 d = fr.info.get("duration", im.info.get("duration", 0)) or 0
                 d = (d * stride) / 1000.0
-                self.frames.append(encode(fit(fr.copy(), zoom, ox, oy, bgc, angle), 92))
+                self.frames.append(encode(fit(fr.copy(), zoom, ox, oy, bgc, angle, size=size), 92))
                 self.durations.append(d if d >= 0.02 else (0.1 if n > 1 else 1.0))
         if not self.frames:
             raise ValueError("kare yok")
@@ -109,10 +110,10 @@ class Media:
         return sum(self.durations)
 
 
-def blank(bg: str = "#000000") -> Media:
+def blank(bg: str = "#000000", size: tuple = (SIZE, SIZE)) -> Media:
     m = Media.__new__(Media)
     m.path = Path("<boş>")
-    m.frames = [encode(Image.new("RGB", (SIZE, SIZE), hex_rgb(bg, (0, 0, 0))), 92)]
+    m.frames = [encode(Image.new("RGB", tuple(size), hex_rgb(bg, (0, 0, 0))), 92)]
     m.durations = [1.0]
     m.animated = False
     return m
@@ -142,9 +143,10 @@ def widget_parts(w: dict, values: dict, now: datetime) -> tuple[str, str]:
     return w.get("label", ""), fmt_value(v, w.get("decimals", 0)) + (w.get("unit") or "")
 
 
-def render_overlay(widgets: list, values: dict, now: datetime | None = None) -> Image.Image:
+def render_overlay(widgets: list, values: dict, now: datetime | None = None,
+                   size: tuple = (SIZE, SIZE)) -> Image.Image:
     now = now or datetime.now()
-    layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    layer = Image.new("RGBA", tuple(size), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     for w in widgets:
         label, value = widget_parts(w, values, now)
@@ -182,11 +184,11 @@ def render_overlay(widgets: list, values: dict, now: datetime | None = None) -> 
     return layer
 
 
-def message_frame(text: str, bg: str = "#000000") -> Image.Image:
+def message_frame(text: str, bg: str = "#000000", size: tuple = (SIZE, SIZE)) -> Image.Image:
     """Yansıtma yapılamadığında ekranda gösterilecek açıklama karesi."""
-    im = Image.new("RGB", (SIZE, SIZE), hex_rgb(bg, (0, 0, 0)))
+    im = Image.new("RGB", tuple(size), hex_rgb(bg, (0, 0, 0)))
     d = ImageDraw.Draw(im)
-    d.multiline_text((SIZE // 2, SIZE // 2), text, font=font("segoe", 26), fill=(200, 205, 215),
+    d.multiline_text((size[0] // 2, size[1] // 2), text, font=font("segoe", 26), fill=(200, 205, 215),
                      anchor="mm", align="center", spacing=8)
     return im
 

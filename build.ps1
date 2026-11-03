@@ -17,8 +17,8 @@ python tools\make_icon.py
     -replace 'filevers=\(\d+, \d+, \d+, 0\)', ("filevers=(" + ($Version -replace '\.', ', ') + ", 0)") `
     -replace 'prodvers=\(\d+, \d+, \d+, 0\)', ("prodvers=(" + ($Version -replace '\.', ', ') + ", 0)") |
     Set-Content version_info.txt -Encoding utf8
-(Get-Content main.py -Raw) -replace '__version__ = "[^"]+"', "__version__ = `"$Version`"" |
-    Set-Content main.py -Encoding utf8 -NoNewline
+(Get-Content aio_panel\version.py -Raw) -replace '__version__ = "[^"]+"', "__version__ = `"$Version`"" |
+    Set-Content aio_panel\version.py -Encoding utf8 -NoNewline
 
 python -m PyInstaller --noconfirm --clean aio-panel.spec
 if ($LASTEXITCODE) { throw "PyInstaller başarısız" }

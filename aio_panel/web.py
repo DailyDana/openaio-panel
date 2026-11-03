@@ -80,6 +80,12 @@ def make_handler(app):
                 st["lang"] = i18n.lang()
                 st["media_files"] = self._media_list()
                 return self._json(st)
+            if u.path == "/api/diagnostics":
+                from . import diag
+                body = json.dumps(diag.collect(app.state()), ensure_ascii=False, indent=2).encode("utf-8")
+                fname = time.strftime("aio-panel-diagnostics-%Y%m%d-%H%M%S.json")
+                return self._send(200, body, "application/json; charset=utf-8",
+                                  {"Content-Disposition": f'attachment; filename="{fname}"'})
             if u.path == "/api/monitors":
                 from . import capture
                 return self._json(capture.list_monitors())
@@ -137,6 +143,21 @@ def make_handler(app):
                         k += 1
                     dst.write_bytes(data)
                     return self._json({"name": dst.name})
+                if u.path == "/api/diagnostics/save":
+                    # panel penceresi (WebView2) dosya indirmez: %APPDATA%\AIO-Panel\diagnostics'e kaydet, Gezgin'de göster
+                    import subprocess
+                    from . import diag
+                    from .config import APP_DIR
+                    d = APP_DIR / "diagnostics"
+                    d.mkdir(parents=True, exist_ok=True)
+                    f = d / time.strftime("aio-panel-diagnostics-%Y%m%d-%H%M%S.json")
+                    f.write_text(json.dumps(diag.collect(app.state()), ensure_ascii=False, indent=2), encoding="utf-8")
+                    subprocess.Popen(["explorer.exe", "/select,", str(f)], creationflags=0x08000000)
+                    return self._json({"path": str(f)})
+                if u.path == "/api/update/check":
+                    return self._json(app.updater.check())
+                if u.path == "/api/update/install":
+                    return self._json(app.updater.install())
                 if u.path == "/api/media/delete":
                     name = safe_name(json.loads(self._body()).get("name", ""))
                     f = MEDIA_DIR / name

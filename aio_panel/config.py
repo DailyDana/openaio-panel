@@ -54,6 +54,7 @@ DEFAULTS: dict = {
     },
     "web": {"port": 8787},
     "ui": {"lang": "auto"},   # auto | tr | en
+    "update": {"auto_check": True, "skip_version": ""},
 }
 
 WIDGET_DEFAULTS = {

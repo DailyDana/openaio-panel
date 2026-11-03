@@ -67,6 +67,14 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
 .seg button{border:0;border-radius:0;background:#0f131b;padding:7px 14px;color:var(--mut)}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button.on{background:var(--acc);color:#04130e;font-weight:600}
+.banner{margin:12px 20px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--acc);background:rgba(20,210,160,.08);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.warn{border-color:var(--warn);background:rgba(255,176,32,.08)}
+.banner span{flex:1;min-width:240px}
+.notes{white-space:pre-wrap;background:#0f131b;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:260px;overflow:auto;font-size:13px;color:var(--mut)}
+table.dev{width:100%;border-collapse:collapse;font-size:13px}
+table.dev td,table.dev th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+table.dev th{color:var(--mut);font-weight:500}
+a{color:var(--acc)}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--card);border:1px solid var(--line);padding:8px 14px;border-radius:8px;opacity:0;transition:.3s}
 .toast.on{opacity:1}
 </style>
@@ -87,10 +95,14 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
     <option value="tr">Türkçe</option>
   </select>
 </header>
+<div id="updBanner" class="banner hide"><span id="updText"></span>
+  <button class="pri" id="updInstall2" data-i="updNow"></button><button id="updNotes" data-i="updNotesBtn"></button><button id="updSkip2" data-i="updSkip"></button></div>
+<div id="devBanner" class="banner warn hide"><span id="devText"></span><button id="devGo" data-i="devGo"></button></div>
 <nav>
   <button data-t="screen" class="on" data-i="tabScreen">Screen</button>
   <button data-t="overlay" data-i="tabOverlay">Info overlay</button>
   <button data-t="fans" data-i="tabFans">Fans &amp; pump</button>
+  <button data-t="about" data-i="tabAbout">About</button>
 </nav>
 <main>
   <div>
@@ -160,6 +172,34 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
       </div>
       <div id="fanList"></div>
       <details id="fanOther"><summary data-i="otherCh"></summary><div id="fanOtherList"></div></details>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="t-about" class="hide">
+      <div class="card">
+        <h3><span>AIO Panel <span id="verCur" class="hint"></span></span></h3>
+        <div class="row"><label data-i="updLatest"></label><span id="verLatest">—</span><span></span></div>
+        <div class="row"><label data-i="updChecked"></label><span id="verChecked">—</span><span></span></div>
+        <div class="row"><label data-i="updAuto"></label><label style="color:var(--fg)"><input type="checkbox" data-k="update.auto_check"> <span data-i="updAutoHint"></span></label><span></span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+          <button id="updCheck" data-i="updCheckNow"></button>
+          <button id="updInstall" class="pri hide" data-i="updNow"></button>
+          <button id="updSkip" class="hide" data-i="updSkip"></button>
+          <a id="updPage" href="#" target="_blank" rel="noopener" style="align-self:center" data-i="updPage"></a>
+        </div>
+        <div class="hint" id="updStatus"></div>
+        <div id="notesBox" class="hide" style="margin-top:10px"><div class="notes" id="notes"></div></div>
+      </div>
+      <div class="card">
+        <h3 data-i="devices"></h3>
+        <table class="dev"><thead><tr><th data-i="devProduct"></th><th>USB</th><th data-i="devStatus"></th></tr></thead><tbody id="devList"></tbody></table>
+        <div class="hint" data-i="devHint"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+          <button id="diagSave" data-i="diagSave"></button>
+          <a id="issueLink" href="#" target="_blank" rel="noopener" style="align-self:center" data-i="issue"></a>
+        </div>
+        <div class="hint" id="diagMsg"></div>
+      </div>
     </section>
   </div>
 
@@ -241,6 +281,23 @@ const I = {
   autoCpu:['CPU sıcaklığı (otomatik)','CPU temperature (auto)'], autoGpu:['GPU sıcaklığı (otomatik)','GPU temperature (auto)'], missing:['yok','missing'],
   tTemperature:['Sıcaklık','Temperature'], tFan:['Fan (RPM)','Fan (RPM)'], tControl:['Fan %','Fan %'], tLoad:['Yük %','Load %'], tClock:['Saat hızı','Clock'],
   tPower:['Güç','Power'], tData:['Veri','Data'], tSmallData:['Veri','Data'],
+  tabAbout:['Hakkında','About'], updLatest:['Son sürüm','Latest version'], updChecked:['Son denetim','Last checked'],
+  updAuto:['Güncellemeler','Updates'], updAutoHint:['günde bir kez otomatik denetle','check automatically once a day'],
+  updCheckNow:['Şimdi denetle','Check now'], updNow:['Şimdi güncelle','Update now'], updSkip:['Bu sürümü atla','Skip this version'],
+  updPage:['Sürüm sayfası','Release page'], updNotesBtn:['Neler yeni','What\'s new'],
+  updAvail:['Yeni sürüm hazır: {0} (kurulu: {1})','A new version is available: {0} (installed: {1})'],
+  updNone:['Güncelsin','You are up to date'], updNoRelease:['Henüz yayınlanmış sürüm yok','No published release yet'],
+  updChecking:['Denetleniyor…','Checking…'], updDownloading:['İndiriliyor ve doğrulanıyor…','Downloading and verifying…'],
+  updInstalling:['Kuruluyor; program birazdan kendiliğinden yeniden açılacak','Installing; the app will restart by itself shortly'],
+  updDev:['Geliştirme kopyası: kurulumu sürüm sayfasından indir','Development copy: download the installer from the release page'],
+  never:['hiç','never'],
+  devices:['Bulunan Thermaltake cihazları','Thermaltake devices found'], devProduct:['Cihaz','Device'], devStatus:['Durum','Status'],
+  devSupported:['destekleniyor','supported'], devUnsupported:['desteklenmiyor','not supported'], devNone:['Thermaltake USB cihazı bulunamadı','No Thermaltake USB device found'],
+  devHint:['Desteklenmeyen bir ekranın varsa tanılama dosyasını oluşturup GitHub\'da yeni bir konu açarak ekle. Dosyada seri numarası, kullanıcı adı ya da dosya yolu yoktur.',
+           'If your screen is not supported, create a diagnostics file and attach it to a new GitHub issue. It contains no serial numbers, user names or file paths.'],
+  diagSave:['Tanılama dosyası oluştur','Create diagnostics file'], diagSaved:['Kaydedildi: {0}','Saved: {0}'], issue:['GitHub\'da konu aç','Open a GitHub issue'],
+  devBannerText:['Desteklenmeyen bir Thermaltake ekranı bulundu ({0}). Desteklenmesine yardım etmek için Hakkında sekmesine bak.','An unsupported Thermaltake screen was found ({0}). See the About tab to help add support.'],
+  devGo:['Hakkında','About'],
 };
 let LANG='en';
 function T(k,...a){const p=I[k]; let s=p?(LANG==='tr'?p[0]:p[1]):k; a.forEach((v,i)=>s=s.replace('{'+i+'}',v)); return s}
@@ -361,11 +418,11 @@ function bindRotation(){
 // ---- sekmeler ----
 function showTab(name){
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===name));
-  ['screen','overlay','fans'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==name));
+  ['screen','overlay','fans','about'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!==name));
   history.replaceState(null,'','#'+name);
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
-if(['screen','overlay','fans'].includes(location.hash.slice(1))) showTab(location.hash.slice(1));
+if(['screen','overlay','fans','about'].includes(location.hash.slice(1))) showTab(location.hash.slice(1));
 
 // ---- medya ----
 function renderMedia(){
@@ -581,7 +638,51 @@ function onLive(s){
   $('#pvInfo').textContent=s.lcd.media?(s.lcd.frames?`${s.lcd.media} · ${T('frames',s.lcd.frames)}`:s.lcd.media):'';
   if(s.lcd.angle!=null && s.lcd.angle!==angApplied && s.lcd.angle===cfg.lcd.angle) pvPendingAngle=s.lcd.angle;
   if(first) renderFans(); else updateFansLive();
+  renderUpdate(s.update||{}); renderDevices(s.lcd||{});
 }
+
+// ---- güncelleme ----
+function renderUpdate(u){
+  if(!u.current) return;
+  $('#verCur').textContent='v'+u.current;
+  $('#verLatest').textContent=u.latest?('v'+u.latest):'—';
+  $('#verChecked').textContent=u.checked_at?new Date(u.checked_at*1000).toLocaleString(LANG==='tr'?'tr-TR':'en-US'):T('never');
+  $('#updPage').href=u.page||'#';
+  $('#issueLink').href='https://github.com/'+(u.repo||'')+'/issues/new';
+  const st={checking:T('updChecking'),downloading:T('updDownloading'),installing:T('updInstalling')}[u.status];
+  let msg=st||u.error||'';
+  if(!msg && u.checked_at) msg=u.available?T('updAvail','v'+u.latest,'v'+u.current):(u.latest?T('updNone'):T('updNoRelease'));
+  if(u.available && !u.can_install && !st) msg+=' · '+T('updDev');
+  $('#updStatus').textContent=msg;
+  const busy=u.status!=='idle';
+  $('#updInstall').classList.toggle('hide',!u.available); $('#updSkip').classList.toggle('hide',!u.available);
+  $('#updInstall').disabled=$('#updInstall2').disabled=busy||!u.can_install; $('#updCheck').disabled=busy;
+  $('#updBanner').classList.toggle('hide',!u.available);
+  $('#updText').textContent=st||T('updAvail','v'+u.latest,'v'+u.current);
+  if(u.notes){$('#notes').textContent=u.notes;} $('#notesBox').classList.toggle('hide',!u.notes||!u.available&&!u.latest);
+}
+async function updPost(path){const r=await fetch(path,{method:'POST',headers:H}); renderUpdate(await r.json())}
+$('#updCheck').onclick=()=>updPost('/api/update/check');
+$('#updInstall').onclick=$('#updInstall2').onclick=()=>updPost('/api/update/install');
+$('#updSkip').onclick=$('#updSkip2').onclick=()=>{cfg.update.skip_version=(live.update||{}).latest||''; save(0); $('#updBanner').classList.add('hide'); setTimeout(()=>updPost('/api/update/check'),600)};
+$('#updNotes').onclick=()=>showTab('about');
+
+// ---- cihazlar / tanılama ----
+function renderDevices(l){
+  const ds=l.devices||[];
+  $('#devList').innerHTML=ds.length?ds.map(d=>`<tr><td>${esc(d.product||'?')}${d.model?'<div class="hint" style="margin:0">'+esc(d.model)+'</div>':''}</td><td>264A:${esc(d.pid)}</td><td class="${d.supported&&!l.unsupported?'ok':'warn'}">${d.supported&&!l.unsupported?T('devSupported'):T('devUnsupported')}</td></tr>`).join('')
+    :`<tr><td colspan="3" class="hint">${T('devNone')}</td></tr>`;
+  // ekranlar büyük çıkış raporu kullanır (>=512 B); fan denetleyicisi/klavye 64 B -> onları sayma
+  const bad=ds.filter(d=>(!d.supported && (d.output_len||0)>=512) || (d.supported&&l.unsupported));
+  const show=bad.length && !l.connected;
+  $('#devBanner').classList.toggle('hide',!show);
+  if(show) $('#devText').textContent=T('devBannerText',bad.map(d=>(d.product||'?')+' 264A:'+d.pid).join(', '));
+}
+$('#devGo').onclick=()=>showTab('about');
+$('#diagSave').onclick=async()=>{
+  const r=await fetch('/api/diagnostics/save',{method:'POST',headers:H}); const j=await r.json();
+  $('#diagMsg').textContent=j.path?T('diagSaved',j.path):T('err',j.error||'');
+};
 
 async function waitSensors(){
   // donanım iş parçacığı ilk okumayı birkaç saniyede yapar

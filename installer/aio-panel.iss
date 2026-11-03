@@ -83,7 +83,7 @@ Filename: "{app}\{#AppExe}"; Tasks: not autostart; Flags: nowait
 Filename: "{app}\{#AppExe}"; Parameters: "--open"; Description: "{cm:OpenPanel}"; Flags: postinstall nowait runasoriginaluser skipifsilent
 
 [UninstallRun]
-Filename: "taskkill.exe"; Parameters: "/F /T /IM {#AppExe}"; Flags: runhidden waituntilterminated; RunOnceId: "kill"
+Filename: "taskkill.exe"; Parameters: "/F /IM {#AppExe}"; Flags: runhidden waituntilterminated; RunOnceId: "kill"
 ; zorla kapatıldı: fanları BIOS'a geri ver
 Filename: "{app}\{#AppExe}"; Parameters: "--restore"; Flags: runhidden waituntilterminated; RunOnceId: "restore"
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\task.ps1"" -Uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "task"
@@ -147,7 +147,7 @@ var
   Code: Integer;
 begin
   Result := '';
-  Exec('taskkill.exe', '/F /T /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec('taskkill.exe', '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if FileExists(ExpandConstant('{app}\{#AppExe}')) then
     Exec(ExpandConstant('{app}\{#AppExe}'), '--restore', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
