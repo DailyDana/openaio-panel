@@ -13,6 +13,8 @@ import ctypes
 import ctypes.wintypes as W
 import threading
 
+from .i18n import t
+
 VID, PID = 0x264A, 0x2328
 WIDTH = HEIGHT = 480
 REPORT_LEN = 1024
@@ -133,13 +135,13 @@ class AxLcd:
         if self.path is None:
             paths = find_device_paths()
             if not paths:
-                raise LcdError(2, "LCD bulunamadı (USB 264A:2328)")
+                raise LcdError(2, t("lcd_not_found"))
             self.path = paths[0]
         h = k32.CreateFileW(self.path, GENERIC_RW, FILE_SHARE_RW, None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
         if h in (None, INVALID_HANDLE):
             err = ctypes.get_last_error()
             self.path = None
-            raise LcdError(err, f"LCD açılamadı (hata {err})")
+            raise LcdError(err, t("lcd_open_failed", err=err))
         self.handle = h
         self.event = k32.CreateEventW(None, True, False, None)
 
@@ -160,13 +162,13 @@ class AxLcd:
         buf = (ctypes.c_ubyte * 64)(*data[:64].ljust(64, b"\0"))
         with self.lock:
             if not hid.HidD_SetFeature(self.handle, buf, 64):
-                raise LcdError(ctypes.get_last_error(), "SetFeature başarısız")
+                raise LcdError(ctypes.get_last_error(), t("lcd_feature"))
 
     def get_feature(self, report_id: int, prefix: bytes = b"") -> bytes:
         buf = (ctypes.c_ubyte * 64)(*(bytes([report_id]) + prefix).ljust(64, b"\0"))
         with self.lock:
             if not hid.HidD_GetFeature(self.handle, buf, 64):
-                raise LcdError(ctypes.get_last_error(), "GetFeature başarısız")
+                raise LcdError(ctypes.get_last_error(), t("lcd_feature"))
         return bytes(buf)
 
     def _write(self, pkt: bytes) -> None:
@@ -178,14 +180,14 @@ class AxLcd:
         if not ok:
             err = ctypes.get_last_error()
             if err != ERROR_IO_PENDING:
-                raise LcdError(err, f"WriteFile hatası {err}")
+                raise LcdError(err, t("lcd_write", err=err))
             if k32.WaitForSingleObject(self.event, self.timeout_ms) != WAIT_OBJECT_0:
                 k32.CancelIoEx(self.handle, ctypes.byref(ov))
                 k32.GetOverlappedResult(self.handle, ctypes.byref(ov), ctypes.byref(n), True)
-                raise LcdError(1460, "LCD yazma zaman aşımı")
+                raise LcdError(1460, t("lcd_timeout"))
             if not k32.GetOverlappedResult(self.handle, ctypes.byref(ov), ctypes.byref(n), False):
                 err = ctypes.get_last_error()
-                raise LcdError(err, f"WriteFile tamamlanamadı {err}")
+                raise LcdError(err, t("lcd_write", err=err))
 
     # --- yüksek seviye ---
     def init(self, brightness: int = 66) -> dict:

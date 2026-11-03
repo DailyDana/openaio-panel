@@ -53,6 +53,7 @@ DEFAULTS: dict = {
         "names": {},            # control sensör kimliği -> kullanıcı adı (ör. "Pompa")
     },
     "web": {"port": 8787},
+    "ui": {"lang": "auto"},   # auto | tr | en
 }
 
 WIDGET_DEFAULTS = {
@@ -107,6 +108,8 @@ def normalize(cfg: dict) -> dict:
     lcd["jpeg_quality"] = max(40, min(95, int(lcd["jpeg_quality"])))
     lcd["zoom"] = max(10, min(400, int(lcd["zoom"])))
     lcd["angle"] = int(round(float(lcd["angle"]))) % 360
+    if cfg["ui"]["lang"] not in ("auto", "tr", "en"):
+        cfg["ui"]["lang"] = "auto"
     if lcd["source"] not in ("media", "monitor", "window"):
         lcd["source"] = "media"
     m = lcd["mirror"]

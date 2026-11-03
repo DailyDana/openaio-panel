@@ -14,7 +14,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import i18n
 from .config import MEDIA_DIR
+from .i18n import t
 
 log = logging.getLogger("aio.web")
 STATIC = Path(__file__).resolve().parent / "static"
@@ -56,7 +58,7 @@ def make_handler(app):
         def _body(self, limit=2 * 1024 * 1024) -> bytes:
             n = int(self.headers.get("Content-Length") or 0)
             if n > limit:
-                raise ValueError("istek çok büyük")
+                raise ValueError(t("too_big"))
             return self.rfile.read(n)
 
         def _media_list(self):
@@ -75,6 +77,7 @@ def make_handler(app):
                 with app.lock:
                     st["sensors"] = app.meta
                 st["config"] = app.config()
+                st["lang"] = i18n.lang()
                 st["media_files"] = self._media_list()
                 return self._json(st)
             if u.path == "/api/monitors":
@@ -124,7 +127,7 @@ def make_handler(app):
                     q = parse_qs(u.query)
                     name = safe_name((q.get("name") or ["medya"])[0])
                     if Path(name).suffix.lower() not in MEDIA_EXT:
-                        return self._json({"error": "desteklenmeyen dosya türü"}, 400)
+                        return self._json({"error": t("bad_type")}, 400)
                     data = self._body(MAX_UPLOAD)
                     MEDIA_DIR.mkdir(parents=True, exist_ok=True)
                     dst = MEDIA_DIR / name

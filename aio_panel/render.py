@@ -130,8 +130,10 @@ def widget_parts(w: dict, values: dict, now: datetime) -> tuple[str, str]:
     """(etiket, değer metni) döner."""
     t = w.get("type")
     if t == "clock":
+        from .i18n import DAYS, lang
+        fmt = (w.get("format") or "%H:%M").replace("%A", DAYS[lang()][now.weekday()])
         try:
-            return "", now.strftime(w.get("format") or "%H:%M")
+            return "", now.strftime(fmt)
         except ValueError:
             return "", now.strftime("%H:%M")
     if t == "text":

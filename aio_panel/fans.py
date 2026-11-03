@@ -54,17 +54,17 @@ def step(name: str, ch: dict, values: dict, state: ChannelState, dt: float,
     mode = ch.get("mode", "bios")
     if mode == "bios":
         state.temp = state.output = None
-        return None, "BIOS"
+        return None, "bios"
     lo = floor_for(name, ch.get("min", 0))
     reason = ""
     if critical:
-        target, reason = 100.0, "KRİTİK SICAKLIK"
+        target, reason = 100.0, "critical"
     elif mode == "fixed":
         target = float(ch.get("fixed", 100))
     elif mode == "curve":
         t = values.get(ch.get("source"))
         if not _valid(t):
-            target, reason = 100.0, "sensör yok"
+            target, reason = 100.0, "no_sensor"
             state.temp = None
         else:
             h = max(0.0, float(ch.get("hysteresis", 0)))
@@ -72,7 +72,7 @@ def step(name: str, ch: dict, values: dict, state: ChannelState, dt: float,
                 state.temp = t
             target = interp(ch.get("points") or [], state.temp)
     else:
-        target, reason = 100.0, "bilinmeyen mod"
+        target, reason = 100.0, "unknown"
     target = max(lo, min(100.0, target))
 
     prev = state.output
@@ -84,7 +84,8 @@ def step(name: str, ch: dict, values: dict, state: ChannelState, dt: float,
         out = min(target, prev + up) if target > prev else max(target, prev - down)
     out = round(max(lo, min(100.0, out)), 1)
     state.output = out
-    return out, reason or ("sabit" if mode == "fixed" else f"{state.temp:.0f}°C")
+    # durum kodu: bios | critical | no_sensor | unknown | fixed | "<sıcaklık>°C"
+    return out, reason or ("fixed" if mode == "fixed" else f"{state.temp:.0f}°C")
 
 
 def is_critical(fcfg: dict, values: dict) -> bool:

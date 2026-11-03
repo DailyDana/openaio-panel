@@ -65,6 +65,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\AIOPanel\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "task.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
+[Registry]
+; panel dili "Otomatik"te kurulumda seçilen dili kullanır (tr / en)
+Root: HKLM; Subkey: "Software\AIO Panel"; ValueType: string; ValueName: "Language"; ValueData: "{language}"; Flags: uninsdeletekey
+
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "--open"; IconFilename: "{app}\{#AppExe}"
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"

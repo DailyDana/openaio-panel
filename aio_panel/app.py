@@ -9,7 +9,8 @@ from datetime import datetime
 
 import psutil
 
-from . import capture, fans
+from . import capture, fans, i18n
+from .i18n import t
 from .config import ConfigStore
 from .lcd import AxLcd, LcdError
 from .render import (FrameTimer, Media, blank, compose, encode, fit, hex_rgb, message_frame, render_overlay,
@@ -23,6 +24,7 @@ class App:
     def __init__(self):
         self.store = ConfigStore()
         self.cfg = self.store.get()
+        i18n.set_lang(self.cfg["ui"]["lang"])
         self.cfg_version = 0
         self.lock = threading.Lock()
         self.stop = threading.Event()
@@ -31,7 +33,7 @@ class App:
         self.meta: list = []
         self.controls: list = []
         self.fan_status: dict = {}
-        self.hw_status = {"ok": False, "error": "başlatılıyor"}
+        self.hw_status = {"ok": False, "error": t("starting")}
         self.lcd_status = {"connected": False, "fps": 0.0, "error": "", "firmware": "",
                            "tt_running": False, "media": "", "frames": 0}
         self.preview: bytes | None = None
@@ -44,6 +46,7 @@ class App:
 
     def apply_config(self, new: dict) -> dict:
         cfg = self.store.set(new)
+        i18n.set_lang(cfg["ui"]["lang"])
         with self.lock:
             self.cfg = cfg
             self.cfg_version += 1
@@ -59,6 +62,15 @@ class App:
                 "hw": dict(self.hw_status),
                 "lcd": dict(self.lcd_status),
             }
+
+    @staticmethod
+    def _reason(code: str, err: str = "") -> str:
+        """fans.step durum kodunu seçili dile çevirir; sıcaklık metni ("47°C") olduğu gibi kalır."""
+        if code in ("bios", "critical", "no_sensor", "fixed", "unknown"):
+            return t("r_" + code)
+        if code == "write":
+            return t("r_write", e=err)
+        return code
 
     # ---------- yaşam döngüsü ----------
     def _guard(self, fn, name):
@@ -105,7 +117,7 @@ class App:
                     except Exception as e:  # noqa: BLE001
                         log.exception("sensörler açılamadı")
                         with self.lock:
-                            self.hw_status = {"ok": False, "error": f"sensörler açılamadı: {e}"}
+                            self.hw_status = {"ok": False, "error": t("sensors_failed", e=e)}
                         self.stop.wait(10)
                         continue
                 t0 = time.monotonic()
@@ -143,9 +155,10 @@ class App:
                             log.info("%s BIOS'a verildi", c["name"])
                         st.temp = st.output = None
                         last_set.pop(cid, None)
-                        status[cid] = {"out": None, "reason": "BIOS"}
+                        status[cid] = {"out": None, "reason": t("r_bios")}
                         continue
                     out, reason = fans.step(c["name"], ch, values, st, dt, critical)
+                    write_err = ""
                     prev = last_set.get(cid)
                     # değişince ya da 10 sn'de bir yeniden yaz (BIOS/başka yazılım ezerse geri al)
                     if prev is None or abs(prev[0] - out) >= 0.5 or t0 - prev[1] > 10:
@@ -154,8 +167,8 @@ class App:
                             last_set[cid] = (out, t0)
                         except Exception as e:  # noqa: BLE001
                             log.warning("%s ayarlanamadı: %s", c["name"], e)
-                            reason = f"yazılamadı: {e}"
-                    status[cid] = {"out": out, "reason": reason}
+                            reason, write_err = "write", str(e)
+                    status[cid] = {"out": out, "reason": self._reason(reason, write_err)}
                 meta = [{"id": s["id"], "name": s["name"], "type": s["type"], "hw": s["hw"]}
                         for s in snap.values()]
                 with self.lock:
@@ -166,11 +179,10 @@ class App:
                     if len(meta) != len(self.meta):
                         self.meta = meta
                     if critical:
-                        self.hw_status = {"ok": True, "error": "KRİTİK SICAKLIK: fanlar %100"}
+                        self.hw_status = {"ok": True, "error": t("critical")}
                     elif not pawnio:
-                        self.hw_status = {"ok": True, "pawnio": False,
-                                          "error": "PawnIO sürücüsü kurulu değil: işlemci sıcaklığı ve fanlar okunamaz"}
-                    elif self.hw_status.get("error", "").startswith("KRİTİK"):
+                        self.hw_status = {"ok": True, "pawnio": False, "error": t("no_pawnio")}
+                    else:
                         self.hw_status = {"ok": True, "error": ""}
                 self.stop.wait(max(0.1, 1.0 - (time.monotonic() - t0)))
         finally:
@@ -235,7 +247,7 @@ class App:
                 if lcd:
                     lcd.close()
                     lcd = None
-                self._set_lcd(connected=False, error="TT RGB Plus açık: ekranı o kullanıyor")
+                self._set_lcd(connected=False, error=t("tt_running"))
                 self.stop.wait(2)
                 continue
             try:
@@ -275,7 +287,7 @@ class App:
                     try:
                         if lc["source"] == "monitor":
                             src = capture.grab_monitor(int(mr["monitor"]))
-                            label = f"Monitör {int(mr['monitor']) + 1}"
+                            label = t("monitor_label", n=int(mr['monitor']) + 1)
                         else:
                             if not (mirror_hwnd and capture.user32.IsWindow(mirror_hwnd)) or \
                                     now - mirror_lookup > 5 and not mirror_ok:
@@ -283,7 +295,7 @@ class App:
                                 mirror_hwnd = capture.find_window(mr["window_title"], mr["window_exe"],
                                                                   int(mr.get("window_hwnd") or 0))
                             if not mirror_hwnd:
-                                raise RuntimeError("pencere bulunamadı")
+                                raise RuntimeError(t("win_not_found"))
                             src = capture.grab_window(mirror_hwnd, bool(mr["client_only"]))
                             label = mr["window_title"] or mr["window_exe"]
                         base = fit(capture.prescale(src), lc["zoom"], lc["offset_x"], lc["offset_y"],
@@ -293,9 +305,10 @@ class App:
                     except Exception as e:  # noqa: BLE001
                         if mirror_ok:
                             log.info("yansıtma yapılamadı: %s", e)
-                        mirror_ok, err = False, f"yansıtma: {e}"
-                        mirror_hwnd = 0 if "kapandı" in str(e) else mirror_hwnd
-                        base = message_frame(f"Yansıtma yapılamadı\n{e}", lc["background"])
+                        mirror_ok, err = False, t("mirror", e=e)
+                        if mirror_hwnd and not capture.user32.IsWindow(mirror_hwnd):
+                            mirror_hwnd = 0
+                        base = message_frame(t("mirror_frame", e=e), lc["background"])
                         label = ""
                     self._set_lcd(media=label, frames=0, error=err, angle=lc["angle"])
                     ov = cfg["overlay"]
@@ -334,10 +347,10 @@ class App:
                         media = Media(path, lc["zoom"], lc["offset_x"], lc["offset_y"], lc["background"],
                                       lc["angle"]) \
                             if path and mtime >= 0 else blank(lc["background"])
-                        err = "" if path is None or mtime >= 0 else f"dosya yok: {name}"
+                        err = "" if path is None or mtime >= 0 else t("file_missing", name=name)
                     except Exception as e:  # noqa: BLE001
                         log.warning("medya yüklenemedi %s: %s", path, e)
-                        media, err = blank(lc["background"]), f"medya açılamadı: {e}"
+                        media, err = blank(lc["background"]), t("media_failed", e=e)
                     timer = FrameTimer(media)
                     self._set_lcd(media=name or "", frames=len(media.frames), error=err, angle=lc["angle"])
 
@@ -391,7 +404,7 @@ class App:
                 self.stop.wait(3)
             except Exception as e:  # noqa: BLE001
                 log.exception("LCD döngüsünde beklenmeyen hata")
-                self._set_lcd(error=f"hata: {e}")
+                self._set_lcd(error=t("error", e=e))
                 self.stop.wait(2)
         if lcd:
             lcd.close()

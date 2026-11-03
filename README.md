@@ -3,9 +3,10 @@
 # AIO Panel
 
 A small Windows app that replaces **TT RGB Plus** for the LCD on Thermaltake AIO coolers, and adds
-fan/pump control through the motherboard. Settings live in a local web page (`http://127.0.0.1:8787`).
+fan/pump control through the motherboard. The settings panel opens in its own window (WebView2), in English
+or Turkish; it is also reachable in any browser at `http://127.0.0.1:8787`.
 
-> Türkçe açıklama aşağıda. · The settings UI is currently in Turkish.
+> Türkçe açıklama aşağıda.
 
 ## What it does
 
@@ -37,7 +38,8 @@ If you own one, open an issue — a USB capture of TT RGB Plus is usually enough
    - start at sign-in (runs elevated; needed for fan/temperature access)
    - stop TT RGB Plus from auto-starting (both cannot drive the LCD at the same time)
    - install the PawnIO driver if missing (downloaded from its [official release](https://pawnio.eu))
-3. The panel opens in your browser. Later: Start menu → **AIO Panel**, or the tray icon.
+3. The panel opens in its own window. Later: Start menu → **AIO Panel**, or the tray icon.
+   The language follows the installer (switch it any time from the top-right menu).
 
 Uninstalling removes the scheduled task, returns the fans to the BIOS and re-enables TT RGB Plus if the
 installer had disabled it. Your settings and media stay in `%APPDATA%\AIO-Panel`.
@@ -60,7 +62,7 @@ Reverse-engineered from TT RGB Plus 3.0.7. All HID, no driver needed.
 Python 3.12+, Inno Setup 6.
 
 ```powershell
-pip install pillow psutil pythonnet pystray pyinstaller pytest
+pip install pillow psutil pythonnet pystray pywebview pyinstaller pytest
 python tools/fetch_lhm.py     # LibreHardwareMonitorLib + deps (net472) -> lib/
 .\build.ps1 -Version 0.1.0    # tests -> PyInstaller -> dist\AIO-Panel-Setup-0.1.0.exe
 ```
@@ -80,7 +82,7 @@ Thermaltake AIO soğutucuların LCD ekranı için **TT RGB Plus yerine** kullan�
 Anakart üzerinden fan ve pompa kontrolü de yapar. Ayarlar tarayıcıda açılan yerel bir panelden yapılır.
 
 **Kurulum:** [Releases](../../releases) sayfasından `AIO-Panel-Setup-x.y.z.exe` dosyasını indirip çalıştırın,
-varsayılan seçenekleri bırakın. Panel kurulumdan sonra açılır; daha sonra Başlat menüsünden **AIO Panel**
+varsayılan seçenekleri bırakın. Panel kurulumdan sonra kendi penceresinde açılır (Türkçe/İngilizce, sağ üstten değiştirilir); daha sonra Başlat menüsünden **AIO Panel**
 ya da sistem tepsisindeki simgeden ulaşılır.
 
 **Özellikler:** GIF/görsel oynatma ve derece derece döndürme, monitör ya da pencere yansıtma, ekrana sıcaklık/saat/yazı

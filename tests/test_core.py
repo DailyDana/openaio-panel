@@ -57,19 +57,19 @@ def ch(**kw):
 
 def test_bios_mode_returns_none():
     out, why = fans.step("CPU Fan", {"mode": "bios"}, {}, fans.ChannelState(), 1, False)
-    assert out is None and why == "BIOS"
+    assert out is None and why == "bios"
 
 
 def test_missing_sensor_goes_full():
     out, why = fans.step("CPU Fan", ch(), {}, fans.ChannelState(), 1, False)
-    assert out == 100 and why == "sensör yok"
+    assert out == 100 and why == "no_sensor"
     out, _ = fans.step("CPU Fan", ch(), {"t": float("nan")}, fans.ChannelState(), 1, False)
     assert out == 100
 
 
 def test_critical_overrides_everything():
     out, why = fans.step("CPU Fan", ch(mode="fixed", fixed=30), {"t": 40}, fans.ChannelState(), 1, True)
-    assert out == 100 and "KRİTİK" in why
+    assert out == 100 and why == "critical"
     assert fans.is_critical({"critical_sensor": "c", "critical_temp": 90}, {"c": 91})
     assert not fans.is_critical({"critical_sensor": "c", "critical_temp": 90}, {"c": None})
 
@@ -165,3 +165,19 @@ def test_resolve_auto_intel_amd_nvidia():
     assert resolve_auto(amd) == {"auto:cpu": "/amdcpu/0/temperature/3", "auto:gpu": "/gpu-nvidia/0/temperature/0"}
     mb_only = {s["id"]: s for s in [_t("/lpc/nct6687d/0/temperature/0", "CPU")]}
     assert resolve_auto(mb_only) == {"auto:cpu": "/lpc/nct6687d/0/temperature/0"}
+
+
+# ---------- dil ----------
+def test_i18n_messages_and_reasons():
+    from aio_panel import i18n
+    from aio_panel.app import App
+    i18n.set_lang("en")
+    assert i18n.t("win_not_found") == "window not found"
+    assert App._reason("no_sensor") == "no sensor" and App._reason("47°C") == "47°C"
+    assert render.widget_parts({"type": "clock", "format": "%A"}, {}, datetime(2026, 11, 3)) == ("", "Tuesday")
+    i18n.set_lang("tr")
+    assert i18n.t("win_not_found") == "pencere bulunamadı"
+    assert App._reason("critical") == "KRİTİK SICAKLIK"
+    assert render.widget_parts({"type": "clock", "format": "%A"}, {}, datetime(2026, 11, 3)) == ("", "Salı")
+    assert i18n.resolve("en") == "en" and i18n.resolve("auto") in ("tr", "en")
+    assert normalize({"ui": {"lang": "xx"}})["ui"]["lang"] == "auto"

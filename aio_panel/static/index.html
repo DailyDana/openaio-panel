@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,6 +10,7 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
 header{display:flex;gap:18px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
 header h1{font-size:16px;margin:0 8px 0 0;letter-spacing:.5px}
+#langSel{margin-left:auto}
 .pill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pill b{color:var(--acc);font-weight:600}
 .ok{color:var(--acc)}.warn{color:var(--warn)}.bad{color:var(--bad)}
@@ -77,110 +78,182 @@ details summary{cursor:pointer;color:var(--mut);margin:6px 0}
   <span class="pill">FPS <b id="sFps">—</b></span>
   <span class="pill">CPU <b id="sCpu">—</b></span>
   <span class="pill">GPU <b id="sGpu">—</b></span>
-  <span class="pill">Pompa <b id="sPump">—</b></span>
+  <span class="pill"><span data-i="pump">Pump</span> <b id="sPump">—</b></span>
   <span id="sErr" class="bad"></span>
-  <a id="pawnio" class="hide pill" href="https://pawnio.eu/" target="_blank" rel="noopener" style="color:var(--warn)">PawnIO'yu indir ve kur, sonra programı yeniden başlat</a>
+  <a id="pawnio" class="hide pill" href="https://pawnio.eu/" target="_blank" rel="noopener" style="color:var(--warn)" data-i="pawnioLink"></a>
+  <select id="langSel" title="Language / Dil">
+    <option value="auto" data-i="langAuto">Auto</option>
+    <option value="en">English</option>
+    <option value="tr">Türkçe</option>
+  </select>
 </header>
 <nav>
-  <button data-t="screen" class="on">Ekran</button>
-  <button data-t="overlay">Bilgi katmanı</button>
-  <button data-t="fans">Fanlar ve pompa</button>
+  <button data-t="screen" class="on" data-i="tabScreen">Screen</button>
+  <button data-t="overlay" data-i="tabOverlay">Info overlay</button>
+  <button data-t="fans" data-i="tabFans">Fans &amp; pump</button>
 </nav>
 <main>
   <div>
-    <!-- EKRAN -->
+    <!-- SCREEN -->
     <section id="t-screen">
       <div class="card">
-        <h3>Kaynak</h3>
+        <h3 data-i="source">Source</h3>
         <div class="seg" id="srcSeg">
-          <button data-s="media">Medya (GIF / görsel)</button>
-          <button data-s="monitor">Monitörü yansıt</button>
-          <button data-s="window">Pencereyi yansıt</button>
+          <button data-s="media" data-i="srcMedia"></button>
+          <button data-s="monitor" data-i="srcMonitor"></button>
+          <button data-s="window" data-i="srcWindow"></button>
         </div>
         <div id="mirrorBox" class="hide" style="margin-top:10px">
-          <div class="row" id="monRow"><label>Monitör</label><select id="monSel"></select><span></span></div>
-          <div class="row" id="winRow"><label>Pencere</label><select id="winSel"></select><button id="winRef" title="Listeyi yenile">↻</button></div>
-          <div class="row" id="clientRow"><label>Yalnız içerik</label><label style="color:var(--fg)"><input type="checkbox" data-k="lcd.mirror.client_only"> başlık çubuğu ve çerçeve olmadan</label><span></span></div>
-          <div class="row"><label>Sığdırma</label><select data-k="lcd.mirror.fit"><option value="contain">Tamamı görünsün</option><option value="cover">Ekranı kaplasın (kenarlar kırpılır)</option></select><span></span></div>
-          <div class="row"><label>Yansıtma FPS</label><input type="range" min="1" max="30" data-k="lcd.mirror.fps"><span class="v"></span></div>
-          <div class="hint">Yakınlaştırma, kaydırma, döndürme ve bilgi katmanı yansıtmada da çalışır. Bir bölgeyi büyütmek için yakınlaştırıp kaydır. Simge durumuna küçültülmüş pencereler yakalanamaz; arkada kalan pencereler yakalanır. Bazı tam ekran oyunlar siyah görünebilir.</div>
+          <div class="row" id="monRow"><label data-i="monitor"></label><select id="monSel"></select><span></span></div>
+          <div class="row" id="winRow"><label data-i="window"></label><select id="winSel"></select><button id="winRef" data-it="refreshList">↻</button></div>
+          <div class="row" id="clientRow"><label data-i="clientOnly"></label><label style="color:var(--fg)"><input type="checkbox" data-k="lcd.mirror.client_only"> <span data-i="clientOnlyHint"></span></label><span></span></div>
+          <div class="row"><label data-i="fit"></label><select data-k="lcd.mirror.fit"><option value="contain" data-i="fitContain"></option><option value="cover" data-i="fitCover"></option></select><span></span></div>
+          <div class="row"><label data-i="mirrorFps"></label><input type="range" min="1" max="30" data-k="lcd.mirror.fps"><span class="v"></span></div>
+          <div class="hint" data-i="mirrorHint"></div>
         </div>
       </div>
       <div class="card">
-        <h3>Görüntü <label style="font-weight:400"><input type="checkbox" id="lcdEnabled"> Ekran açık</label></h3>
-        <div class="row"><label>Parlaklık</label><input type="range" min="0" max="100" data-k="lcd.brightness"><span class="v"></span></div>
-        <div class="row"><label>Yakınlaştırma (%)</label><input type="range" min="50" max="300" data-k="lcd.zoom"><span class="v"></span></div>
-        <div class="row"><label>Yatay kaydırma</label><input type="range" min="-480" max="480" data-k="lcd.offset_x"><span class="v"></span></div>
-        <div class="row"><label>Dikey kaydırma</label><input type="range" min="-480" max="480" data-k="lcd.offset_y"><span class="v"></span></div>
-        <div class="row"><label>Döndürme</label>
+        <h3><span data-i="display"></span> <label style="font-weight:400"><input type="checkbox" id="lcdEnabled"> <span data-i="screenOn"></span></label></h3>
+        <div class="row"><label data-i="brightness"></label><input type="range" min="0" max="100" data-k="lcd.brightness"><span class="v"></span></div>
+        <div class="row"><label data-i="zoom"></label><input type="range" min="50" max="300" data-k="lcd.zoom"><span class="v"></span></div>
+        <div class="row"><label data-i="offX"></label><input type="range" min="-480" max="480" data-k="lcd.offset_x"><span class="v"></span></div>
+        <div class="row"><label data-i="offY"></label><input type="range" min="-480" max="480" data-k="lcd.offset_y"><span class="v"></span></div>
+        <div class="row"><label data-i="mount"></label>
           <select data-k="lcd.rotate" data-num><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select><span></span></div>
-        <div class="row"><label>Arka plan</label><input type="color" data-k="lcd.background"><span></span></div>
-        <div class="row"><label>En fazla FPS</label><input type="range" min="1" max="30" data-k="lcd.fps_cap"><span class="v"></span></div>
-        <div class="row"><label>JPEG kalitesi</label><input type="range" min="40" max="95" data-k="lcd.jpeg_quality"><span class="v"></span></div>
-        <div class="row"><label>Slayt süresi (sn)</label><input type="number" min="0" max="3600" data-k="lcd.slide_seconds" data-num><span class="v">0=kapalı</span></div>
-        <div class="row"><label>Ekran yuvarlak</label><label style="color:var(--fg)"><input type="checkbox" data-k="lcd.round_preview"> önizleme ve "tamamı görünsün" yuvarlak ekrana göre</label><span></span></div>
+        <div class="row"><label data-i="background"></label><input type="color" data-k="lcd.background"><span></span></div>
+        <div class="row"><label data-i="fpsCap"></label><input type="range" min="1" max="30" data-k="lcd.fps_cap"><span class="v"></span></div>
+        <div class="row"><label data-i="jpegQ"></label><input type="range" min="40" max="95" data-k="lcd.jpeg_quality"><span class="v"></span></div>
+        <div class="row"><label data-i="slide"></label><input type="number" min="0" max="3600" data-k="lcd.slide_seconds" data-num><span class="v" data-i="slideOff"></span></div>
+        <div class="row"><label data-i="round"></label><label style="color:var(--fg)"><input type="checkbox" data-k="lcd.round_preview"> <span data-i="roundHint"></span></label><span></span></div>
       </div>
       <div class="card" id="mediaCard">
-        <h3>Medya <span><input type="file" id="up" multiple accept=".gif,.png,.jpg,.jpeg,.webp,.bmp,.apng" class="hide"><button class="pri" onclick="up.click()">+ Dosya yükle</button></span></h3>
+        <h3><span data-i="media"></span> <span><input type="file" id="up" multiple accept=".gif,.png,.jpg,.jpeg,.webp,.bmp,.apng" class="hide"><button class="pri" onclick="up.click()" data-i="upload"></button></span></h3>
         <div class="media" id="mediaList"></div>
-        <div class="hint">GIF, WebP, APNG, PNG, JPG. İşaretli dosyalar oynatma listesini oluşturur; ● etkin olandır. Slayt süresi 0'dan büyükse liste sırayla döner.</div>
+        <div class="hint" data-i="mediaHint"></div>
       </div>
     </section>
 
-    <!-- BİLGİ KATMANI -->
+    <!-- OVERLAY -->
     <section id="t-overlay" class="hide">
       <div class="card">
-        <h3>Bilgi katmanı <label style="font-weight:400"><input type="checkbox" data-k="overlay.enabled"> Göster</label></h3>
-        <div class="row"><label>Arka planı karart (%)</label><input type="range" min="0" max="80" data-k="overlay.dim"><span class="v"></span></div>
+        <h3><span data-i="tabOverlay"></span> <label style="font-weight:400"><input type="checkbox" data-k="overlay.enabled"> <span data-i="show"></span></label></h3>
+        <div class="row"><label data-i="dim"></label><input type="range" min="0" max="80" data-k="overlay.dim"><span class="v"></span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-          <button onclick="addW('sensor')">+ Sensör</button>
-          <button onclick="addW('clock')">+ Saat</button>
-          <button onclick="addW('text')">+ Yazı</button>
+          <button onclick="addW('sensor')" data-i="addSensor"></button>
+          <button onclick="addW('clock')" data-i="addClock"></button>
+          <button onclick="addW('text')" data-i="addText"></button>
           <span style="flex:1"></span>
-          <select id="preset"><option value="">Hazır şablon…</option><option value="cpugpu">CPU + GPU sıcaklığı</option><option value="cpuclock">CPU sıcaklığı + saat</option><option value="big">Tek büyük CPU</option><option value="full">CPU + GPU + pompa + saat</option></select>
+          <select id="preset"><option value="" data-i="preset"></option><option value="cpugpu" data-i="pCpuGpu"></option><option value="cpuclock" data-i="pCpuClock"></option><option value="big" data-i="pBig"></option><option value="full" data-i="pFull"></option></select>
         </div>
-        <div class="hint">Bir öğeyi seçip önizlemeye tıklayınca öğe oraya taşınır.</div>
+        <div class="hint" data-i="overlayHint"></div>
       </div>
       <div id="widgets"></div>
     </section>
 
-    <!-- FANLAR -->
+    <!-- FANS -->
     <section id="t-fans" class="hide">
       <div class="card">
-        <h3>Güvenlik</h3>
-        <div class="row"><label>Kritik sensör</label><select id="critSensor"></select><span></span></div>
-        <div class="row"><label>Kritik eşik (°C)</label><input type="range" min="60" max="100" data-k="fans.critical_temp"><span class="v"></span></div>
-        <div class="hint">Eşik aşılırsa yönetilen tüm kanallar %100'e çıkar. Kaynak sensör okunamazsa o kanal %100 olur. Pompa %50'nin altına inmez. Program kapanır ya da çökerse fanlar BIOS kontrolüne döner.</div>
+        <h3 data-i="safety"></h3>
+        <div class="row"><label data-i="critSensor"></label><select id="critSensor"></select><span></span></div>
+        <div class="row"><label data-i="critTemp"></label><input type="range" min="60" max="100" data-k="fans.critical_temp"><span class="v"></span></div>
+        <div class="hint" data-i="safetyHint"></div>
       </div>
       <div id="fanList"></div>
-      <details id="fanOther"><summary>Bağlı görünmeyen kanallar</summary><div id="fanOtherList"></div></details>
+      <details id="fanOther"><summary data-i="otherCh"></summary><div id="fanOtherList"></div></details>
     </section>
   </div>
 
   <div id="pv">
     <div class="card">
-      <h3>Önizleme <span class="hint" id="pvInfo"></span></h3>
+      <h3><span data-i="preview"></span> <span class="hint" id="pvInfo"></span></h3>
       <div id="pvbox"><img id="pvimg" alt=""></div>
       <div class="rot">
-        <div id="dial" title="Sürükleyerek döndür"><div id="dialKnob"></div><span id="dialTxt">0°</span></div>
+        <div id="dial" data-it="dialTitle"><div id="dialKnob"></div><span id="dialTxt">0°</span></div>
         <div class="rotr">
-          <div class="rotlab">Görseli döndür <span class="hint">(yazılar dik kalır)</span></div>
+          <div class="rotlab"><span data-i="rotate"></span> <span class="hint" data-i="rotateHint"></span></div>
           <input type="range" id="angR" min="0" max="359" step="1">
           <div class="rotb">
             <button data-d="-90">−90°</button><button data-d="-1">−1°</button>
             <input type="number" id="angN" min="0" max="359">
             <button data-d="1">+1°</button><button data-d="90">+90°</button>
-            <button data-d="0" title="Sıfırla">↺ 0°</button>
+            <button data-d="0" data-it="reset">↺ 0°</button>
           </div>
         </div>
       </div>
-      <div class="hint">Önizleme, ekranda göreceğin hâliyle gösterilir (montaj yönü döndürmesi hariç).</div>
+      <div class="hint" data-i="previewHint"></div>
     </div>
   </div>
 </main>
 <div class="toast" id="toast"></div>
 
 <script>
+// ---------------- dil / language ----------------
+const I = {
+  pump:['Pompa','Pump'], pawnioLink:["PawnIO'yu indir ve kur, sonra programı yeniden başlat",'Download and install PawnIO, then restart the app'],
+  langAuto:['Otomatik','Auto'],
+  tabScreen:['Ekran','Screen'], tabOverlay:['Bilgi katmanı','Info overlay'], tabFans:['Fanlar ve pompa','Fans & pump'],
+  source:['Kaynak','Source'], srcMedia:['Medya (GIF / görsel)','Media (GIF / image)'], srcMonitor:['Monitörü yansıt','Mirror a monitor'], srcWindow:['Pencereyi yansıt','Mirror a window'],
+  monitor:['Monitör','Monitor'], window:['Pencere','Window'], refreshList:['Listeyi yenile','Refresh list'],
+  clientOnly:['Yalnız içerik','Content only'], clientOnlyHint:['başlık çubuğu ve çerçeve olmadan','without title bar and border'],
+  fit:['Sığdırma','Fit'], fitContain:['Tamamı görünsün','Show everything'], fitCover:['Ekranı kaplasın (kenarlar kırpılır)','Fill the screen (edges cropped)'],
+  mirrorFps:['Yansıtma FPS','Mirror FPS'],
+  mirrorHint:['Yakınlaştırma, kaydırma, döndürme ve bilgi katmanı yansıtmada da çalışır. Bir bölgeyi büyütmek için yakınlaştırıp kaydır. Simge durumuna küçültülmüş pencereler yakalanamaz; arkada kalan pencereler yakalanır. Bazı tam ekran oyunlar siyah görünebilir.',
+              'Zoom, offset, rotation and the info overlay also apply when mirroring. Zoom and offset to enlarge a region. Minimized windows cannot be captured; windows behind others can. Some fullscreen games may appear black.'],
+  display:['Görüntü','Display'], screenOn:['Ekran açık','Screen on'], brightness:['Parlaklık','Brightness'], zoom:['Yakınlaştırma (%)','Zoom (%)'],
+  offX:['Yatay kaydırma','Horizontal offset'], offY:['Dikey kaydırma','Vertical offset'], mount:['Montaj yönü','Mounting orientation'],
+  background:['Arka plan','Background'], fpsCap:['En fazla FPS','Max FPS'], jpegQ:['JPEG kalitesi','JPEG quality'],
+  slide:['Slayt süresi (sn)','Slideshow (s)'], slideOff:['0=kapalı','0=off'],
+  round:['Ekran yuvarlak','Round screen'], roundHint:['önizleme ve "tamamı görünsün" yuvarlak ekrana göre','preview and "show everything" follow a round screen'],
+  media:['Medya','Media'], upload:['+ Dosya yükle','+ Upload files'],
+  mediaHint:["GIF, WebP, APNG, PNG, JPG. İşaretli dosyalar oynatma listesini oluşturur; ● etkin olandır. Slayt süresi 0'dan büyükse liste sırayla döner.",
+             'GIF, WebP, APNG, PNG, JPG. Checked files form the playlist; ● marks the active one. With a slideshow time above 0 the list rotates.'],
+  noMedia:['Henüz medya yok. Yüklemezsen ekranda yalnızca arka plan rengi ve bilgi katmanı görünür.','No media yet. Without any, the screen shows only the background color and the info overlay.'],
+  inPlaylist:['Oynatma listesinde','In playlist'], showBtn:['Göster','Show'], del:['Sil','Delete'], confirmDel:['{0} silinsin mi?','Delete {0}?'],
+  uploading:['{0} yükleniyor…','Uploading {0}…'], uploaded:['Yüklendi','Uploaded'], err:['Hata: {0}','Error: {0}'],
+  show:['Göster','Show'], dim:['Arka planı karart (%)','Dim background (%)'],
+  addSensor:['+ Sensör','+ Sensor'], addClock:['+ Saat','+ Clock'], addText:['+ Yazı','+ Text'],
+  preset:['Hazır şablon…','Preset…'], pCpuGpu:['CPU + GPU sıcaklığı','CPU + GPU temperature'], pCpuClock:['CPU sıcaklığı + saat','CPU temperature + clock'],
+  pBig:['Tek büyük CPU','Single big CPU'], pFull:['CPU + GPU + pompa + saat','CPU + GPU + pump + clock'],
+  overlayHint:['Bir öğeyi seçip önizlemeye tıklayınca öğe oraya taşınır.','Select an item, then click the preview to move it there.'],
+  confirmPreset:['Mevcut öğeler silinip şablon uygulansın mı?','Replace the current items with this preset?'],
+  wSensor:['Sensör','Sensor'], wClock:['Saat','Clock'], wText:['Yazı','Text'], selected:['Seçili','Selected'], select:['Seç','Select'],
+  sensor:['Sensör','Sensor'], label:['Etiket','Label'], unit:['Birim','Unit'], decimals:['Ondalık','Decimals'], layout:['Düzen','Layout'],
+  lStacked:['Etiket üstte','Label above'], lInline:['Yan yana','Side by side'], lValue:['Yalnız değer','Value only'],
+  format:['Biçim','Format'], dayName:['Gün adı','Day name'], text:['Yazı','Text'], size:['Boyut','Size'], color:['Renk','Color'],
+  labelColor:['Etiket rengi','Label color'], font:['Yazı tipi','Font'], outline:['Kontur','Outline'], panel:['Arka panel','Backdrop'],
+  helloText:['Merhaba','Hello'], pumpLabel:['POMPA','PUMP'], pickFirst:['Önce bilgi katmanından bir öğe seç','Select an overlay item first'],
+  safety:['Güvenlik','Safety'], critSensor:['Kritik sensör','Critical sensor'], critTemp:['Kritik eşik (°C)','Critical limit (°C)'],
+  safetyHint:["Eşik aşılırsa yönetilen tüm kanallar %100'e çıkar. Kaynak sensör okunamazsa o kanal %100 olur. Pompa %50'nin altına inmez. Program kapanır ya da çökerse fanlar BIOS kontrolüne döner.",
+              'Above the limit all managed channels go to 100%. If a source sensor cannot be read, that channel goes to 100%. The pump never drops below 50%. If the app exits or crashes, fans return to BIOS control.'],
+  otherCh:['Bağlı görünmeyen kanallar','Channels that look unconnected'],
+  nameCh:['Kanala ad ver','Name this channel'], now:['şu an','now'], mode:['Mod','Mode'],
+  mBios:['BIOS yönetsin','Let BIOS control'], mFixed:['Sabit hız','Fixed speed'], mCurve:['Sıcaklık eğrisi','Temperature curve'],
+  fixedPct:['Sabit hız (%)','Fixed speed (%)'], srcSensor:['Kaynak sensör','Source sensor'],
+  minPct:['En az (%)','Minimum (%)'], hyst:['Histerezis (°C)','Hysteresis (°C)'], up:['Hızlanma (%/sn)','Ramp up (%/s)'], down:['Yavaşlama (%/sn)','Ramp down (%/s)'],
+  pumpHint:['Pompa için en düşük değer %50 ile sınırlı. AIO pompaları genelde %100 sabitte en iyi çalışır.','The pump is limited to at least 50%. AIO pumps usually work best at a fixed 100%.'],
+  noFans:['Fan kanalları okunamadı. Program yönetici olarak mı çalışıyor? (Durum: {0})','Fan channels could not be read. Is the app running as administrator? (Status: {0})'],
+  min2:['En az 2 nokta gerekir','At least 2 points are required'], addPoint:['+ Nokta','+ Point'],
+  connected:['bağlı','connected'], none:['yok','none'], frames:['{0} kare','{0} frames'], lost:['panel bağlantısı koptu','connection to the app lost'],
+  preview:['Önizleme','Preview'], dialTitle:['Sürükleyerek döndür','Drag to rotate'], rotate:['Görseli döndür','Rotate image'], rotateHint:['(yazılar dik kalır)','(text stays upright)'],
+  reset:['Sıfırla','Reset'], previewHint:['Önizleme, ekranda göreceğin hâliyle gösterilir (montaj yönü döndürmesi hariç).','The preview shows what the screen displays (except the mounting orientation).'],
+  primary:['ana','primary'], pickWindow:['— pencere seç —','— choose a window —'], minimized:['küçültülmüş','minimized'], notOpen:['açık değil','not open'],
+  autoGroup:['Otomatik (her bilgisayarda doğru sensörü seçer)','Automatic (picks the right sensor on any PC)'],
+  autoCpu:['CPU sıcaklığı (otomatik)','CPU temperature (auto)'], autoGpu:['GPU sıcaklığı (otomatik)','GPU temperature (auto)'], missing:['yok','missing'],
+  tTemperature:['Sıcaklık','Temperature'], tFan:['Fan (RPM)','Fan (RPM)'], tControl:['Fan %','Fan %'], tLoad:['Yük %','Load %'], tClock:['Saat hızı','Clock'],
+  tPower:['Güç','Power'], tData:['Veri','Data'], tSmallData:['Veri','Data'],
+};
+let LANG='en';
+function T(k,...a){const p=I[k]; let s=p?(LANG==='tr'?p[0]:p[1]):k; a.forEach((v,i)=>s=s.replace('{'+i+'}',v)); return s}
+function applyStatic(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-i]').forEach(el=>el.textContent=T(el.dataset.i));
+  document.querySelectorAll('[data-it]').forEach(el=>el.title=T(el.dataset.it));
+}
+function applyLang(lang){
+  LANG=lang; applyStatic();
+  if(cfg){ renderSource(); renderMedia(); renderWidgets(); renderFans(); if(live) onLive(live); }
+}
+
 const $ = s => document.querySelector(s);
 const H = {'Content-Type':'application/json','X-AIO':'1'};
 let liveAuto = {}, cfg = null, sensors = [], live = {values:{},controls:[],fan_status:{},lcd:{},hw:{}}, mediaFiles = [], selW = -1;
@@ -191,7 +264,7 @@ function setK(k,v){const ps=k.split('.');let o=cfg;for(const p of ps.slice(0,-1)
 let saveT=null;
 function save(delay=400){clearTimeout(saveT);saveT=setTimeout(async()=>{
   const r=await fetch('/api/config',{method:'POST',headers:H,body:JSON.stringify(cfg)});
-  const j=await r.json(); if(j.error) toast('Hata: '+j.error); else { cfg=j.config; }
+  const j=await r.json(); if(j.error) toast(T('err',j.error)); else { cfg=j.config; }
 },delay)}
 
 // ---- genel bağlama (data-k) ----
@@ -211,6 +284,13 @@ function bindAll(){
 }
 function pvRound(){$('#pvbox').classList.toggle('round',!!cfg.lcd.round_preview)}
 
+// ---- dil seçimi ----
+$('#langSel').onchange=async e=>{
+  cfg.ui.lang=e.target.value; clearTimeout(saveT);
+  const r=await fetch('/api/config',{method:'POST',headers:H,body:JSON.stringify(cfg)}); cfg=(await r.json()).config;
+  const s=await (await fetch('/api/state')).json(); applyLang(s.lang);
+};
+
 // ---- kaynak: medya / monitör / pencere ----
 function renderSource(){
   const s=cfg.lcd.source;
@@ -228,18 +308,18 @@ document.querySelectorAll('#srcSeg button').forEach(b=>b.onclick=()=>{
 });
 async function loadMonitors(){
   const ms=await (await fetch('/api/monitors')).json();
-  $('#monSel').innerHTML=ms.map(m=>`<option value="${m.index}" ${m.index===cfg.lcd.mirror.monitor?'selected':''}>${m.index+1}. ${m.width}×${m.height}${m.primary?' (ana)':''}</option>`).join('');
+  $('#monSel').innerHTML=ms.map(m=>`<option value="${m.index}" ${m.index===cfg.lcd.mirror.monitor?'selected':''}>${m.index+1}. ${m.width}×${m.height}${m.primary?' ('+T('primary')+')':''}</option>`).join('');
   $('#monSel').onchange=e=>{cfg.lcd.mirror.monitor=Number(e.target.value);save(0)};
 }
 async function loadWindows(){
   const ws=await (await fetch('/api/windows')).json();
   const m=cfg.lcd.mirror;
-  let h='<option value="">— pencere seç —</option>';
+  let h=`<option value="">${T('pickWindow')}</option>`;
   let found=false;
   for(const w of ws){ const sel=(w.hwnd===m.window_hwnd)||(!found&&w.title===m.window_title&&w.exe===m.window_exe);
     if(sel) found=true;
-    h+=`<option value="${w.hwnd}" ${sel?'selected':''}>${esc(w.title.slice(0,70))} — ${esc(w.exe)}${w.minimized?' (küçültülmüş)':''}</option>`; }
-  if(!found && m.window_title) h+=`<option value="0" selected>${esc(m.window_title.slice(0,70))} — ${esc(m.window_exe)} (açık değil)</option>`;
+    h+=`<option value="${w.hwnd}" ${sel?'selected':''}>${esc(w.title.slice(0,70))} — ${esc(w.exe)}${w.minimized?' ('+T('minimized')+')':''}</option>`; }
+  if(!found && m.window_title) h+=`<option value="0" selected>${esc(m.window_title.slice(0,70))} — ${esc(m.window_exe)} (${T('notOpen')})</option>`;
   $('#winSel').innerHTML=h;
   $('#winSel').onchange=e=>{const w=ws.find(x=>String(x.hwnd)===e.target.value); if(!w) return;
     m.window_hwnd=w.hwnd; m.window_title=w.title; m.window_exe=w.exe; save(0)};
@@ -292,16 +372,16 @@ function renderMedia(){
   const L=$('#mediaList'); L.innerHTML='';
   const pl=cfg.lcd.media;
   const all=[...new Set([...pl,...mediaFiles])];
-  if(!all.length){L.innerHTML='<div class="hint">Henüz medya yok. Yüklemezsen ekranda yalnızca arka plan rengi ve bilgi katmanı görünür.</div>';return}
+  if(!all.length){L.innerHTML=`<div class="hint">${T('noMedia')}</div>`;return}
   all.forEach(n=>{
     const inPl=pl.includes(n), act=inPl && pl.indexOf(n)===(cfg.lcd.active%Math.max(pl.length,1));
     const d=document.createElement('div'); d.className='mi'+(act?' act':'');
-    d.innerHTML=`<input type="checkbox" ${inPl?'checked':''} title="Oynatma listesinde"><span title="${n}">${act?'● ':''}${n}</span>
-      <button ${inPl?'':'disabled'}>Göster</button><button class="del">Sil</button>`;
+    d.innerHTML=`<input type="checkbox" ${inPl?'checked':''} title="${T('inPlaylist')}"><span title="${esc(n)}">${act?'● ':''}${esc(n)}</span>
+      <button ${inPl?'':'disabled'}>${T('showBtn')}</button><button class="del">${T('del')}</button>`;
     const [cb,,bShow,bDel]=d.children;
     cb.onchange=()=>{ if(cb.checked) pl.push(n); else { const i=pl.indexOf(n); pl.splice(i,1); if(cfg.lcd.active>=pl.length) cfg.lcd.active=0;} save(0); renderMedia(); };
     bShow.onclick=()=>{cfg.lcd.active=pl.indexOf(n);save(0);renderMedia()};
-    bDel.onclick=async()=>{ if(!confirm(n+' silinsin mi?'))return;
+    bDel.onclick=async()=>{ if(!confirm(T('confirmDel',n)))return;
       const i=pl.indexOf(n); if(i>=0){pl.splice(i,1); if(cfg.lcd.active>=pl.length) cfg.lcd.active=0; save(0);}
       await fetch('/api/media/delete',{method:'POST',headers:H,body:JSON.stringify({name:n})});
       mediaFiles=mediaFiles.filter(x=>x!==n); renderMedia(); };
@@ -310,26 +390,25 @@ function renderMedia(){
 }
 $('#up').onchange=async e=>{
   for(const f of e.target.files){
-    toast(f.name+' yükleniyor…');
+    toast(T('uploading',f.name));
     const r=await fetch('/api/upload?name='+encodeURIComponent(f.name),{method:'POST',headers:{'X-AIO':'1'},body:f});
-    const j=await r.json(); if(j.error){toast('Hata: '+j.error);continue}
+    const j=await r.json(); if(j.error){toast(T('err',j.error));continue}
     mediaFiles.push(j.name); cfg.lcd.media.push(j.name); cfg.lcd.active=cfg.lcd.media.length-1;
   }
-  e.target.value=''; save(0); renderMedia(); toast('Yüklendi');
+  e.target.value=''; save(0); renderMedia(); toast(T('uploaded'));
 };
 
 // ---- sensör seçenekleri ----
-const TYPE_TR={Temperature:'Sıcaklık',Fan:'Fan (RPM)',Control:'Fan %',Load:'Yük %',Clock:'Saat hızı',Power:'Güç',Data:'Veri',SmallData:'Veri'};
 const UNIT={Temperature:'°C',Fan:' rpm',Control:'%',Load:'%',Clock:' MHz',Power:' W',Data:' GB',SmallData:' MB'};
 function sensorOptions(sel, onlyTemp=false){
   const groups={};
   for(const s of sensors){ if(onlyTemp && s.type!=='Temperature') continue; if(/Distance to TjMax/.test(s.name)) continue;
-    const g=s.hw+' · '+(TYPE_TR[s.type]||s.type); (groups[g]??=[]).push(s); }
-  const order=Object.keys(groups).sort((a,b)=>(a.includes('Sıcaklık')?0:1)-(b.includes('Sıcaklık')?0:1)||a.localeCompare(b));
-  const auto=[['auto:cpu','CPU sıcaklığı (otomatik)'],['auto:gpu','GPU sıcaklığı (otomatik)']];
-  let h='<optgroup label="Otomatik (her bilgisayarda doğru sensörü seçer)">'+auto.map(([id,t])=>{const r=sensorById(liveAuto[id]);return `<option value="${id}" ${id===sel?'selected':''}>${t}${r?' · '+r.name:''}</option>`}).join('')+'</optgroup>';
-  for(const g of order){ h+=`<optgroup label="${g}">`+groups[g].map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${s.name}</option>`).join('')+'</optgroup>'; }
-  if(sel && !sel.startsWith('auto:') && !sensors.find(s=>s.id===sel)) h=`<option value="${sel}" selected>${sel} (yok)</option>`+h;
+    const g=s.hw+' · '+T('t'+s.type); (groups[g]??=[]).push({...s,isTemp:s.type==='Temperature'}); }
+  const order=Object.keys(groups).sort((a,b)=>(groups[a][0].isTemp?0:1)-(groups[b][0].isTemp?0:1)||a.localeCompare(b));
+  const auto=[['auto:cpu',T('autoCpu')],['auto:gpu',T('autoGpu')]];
+  let h=`<optgroup label="${T('autoGroup')}">`+auto.map(([id,t])=>{const r=sensorById(liveAuto[id]);return `<option value="${id}" ${id===sel?'selected':''}>${t}${r?' · '+r.name:''}</option>`}).join('')+'</optgroup>';
+  for(const g of order){ h+=`<optgroup label="${esc(g)}">`+groups[g].map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.name)}</option>`).join('')+'</optgroup>'; }
+  if(sel && !sel.startsWith('auto:') && !sensors.find(s=>s.id===sel)) h=`<option value="${sel}" selected>${sel} (${T('missing')})</option>`+h;
   return h;
 }
 function sensorById(id){return sensors.find(s=>s.id===id)}
@@ -341,42 +420,42 @@ function pumpRpm(){return (sensors.find(s=>s.type==='Fan'&&/Pump/i.test(s.name))
 function addW(type,extra={}){
   const w={...WDEF,type,...extra};
   if(type==='clock'){w.label='';w.size=48;w.layout='value'}
-  if(type==='text'){w.label='';w.text='Merhaba';w.size=40;w.layout='value'}
+  if(type==='text'){w.label='';w.text=T('helloText');w.size=40;w.layout='value'}
   cfg.overlay.widgets.push(w); cfg.overlay.enabled=true; selW=cfg.overlay.widgets.length-1; save(0); renderWidgets(); bindAll();
 }
 $('#preset').onchange=e=>{
   const p=e.target.value; e.target.value=''; if(!p) return;
-  if(cfg.overlay.widgets.length && !confirm('Mevcut öğeler silinip şablon uygulansın mı?')) return;
+  if(cfg.overlay.widgets.length && !confirm(T('confirmPreset'))) return;
   const g=gpuTemp(), pr=pumpRpm(), W=[];
   if(p==='cpugpu'){W.push({...WDEF,label:'CPU',x:240,y:170,size:78},{...WDEF,sensor:g,label:'GPU',x:240,y:345,size:78})}
   if(p==='cpuclock'){W.push({...WDEF,label:'CPU',x:240,y:215,size:96},{...WDEF,type:'clock',label:'',layout:'value',x:240,y:345,size:44,color:'#cfd6e4'})}
   if(p==='big'){W.push({...WDEF,label:'CPU',x:240,y:260,size:140})}
   if(p==='full'){W.push({...WDEF,label:'CPU',x:150,y:215,size:62},{...WDEF,sensor:g,label:'GPU',x:330,y:215,size:62},
-     {...WDEF,sensor:pr,label:'POMPA',unit:' rpm',x:240,y:345,size:40},{...WDEF,type:'clock',label:'',layout:'value',x:240,y:95,size:38,color:'#cfd6e4'})}
+     {...WDEF,sensor:pr,label:T('pumpLabel'),unit:' rpm',x:240,y:345,size:40},{...WDEF,type:'clock',label:'',layout:'value',x:240,y:95,size:38,color:'#cfd6e4'})}
   cfg.overlay.widgets=W; cfg.overlay.enabled=true; selW=0; save(0); renderWidgets(); bindAll();
 };
 function renderWidgets(){
   const box=$('#widgets'); box.innerHTML='';
   cfg.overlay.widgets.forEach((w,i)=>{
     const d=document.createElement('div'); d.className='card w'+(i===selW?' sel':'');
-    const title={sensor:'Sensör',clock:'Saat',text:'Yazı'}[w.type];
-    d.innerHTML=`<h3><span>${i+1}. ${title}</span><span><button data-a="sel">${i===selW?'Seçili':'Seç'}</button> <button data-a="up">↑</button> <button data-a="del" class="del">Sil</button></span></h3>
+    const title={sensor:T('wSensor'),clock:T('wClock'),text:T('wText')}[w.type];
+    d.innerHTML=`<h3><span>${i+1}. ${title}</span><span><button data-a="sel">${i===selW?T('selected'):T('select')}</button> <button data-a="up">↑</button> <button data-a="del" class="del">${T('del')}</button></span></h3>
     <div class="grid2">
-      ${w.type==='sensor'?`<label style="grid-column:span 2">Sensör<select data-f="sensor">${sensorOptions(w.sensor)}</select></label>
-        <label>Etiket<input data-f="label" value="${esc(w.label)}"></label>
-        <label>Birim<input data-f="unit" value="${esc(w.unit)}"></label>
-        <label>Ondalık<input type="number" min="0" max="3" data-f="decimals" data-num value="${w.decimals}"></label>
-        <label>Düzen<select data-f="layout">${opt([['stacked','Etiket üstte'],['inline','Yan yana'],['value','Yalnız değer']],w.layout)}</select></label>`:''}
-      ${w.type==='clock'?`<label>Biçim<select data-f="format">${opt([['%H:%M','14:05'],['%H:%M:%S','14:05:09'],['%d.%m.%Y','03.11.2026'],['%d.%m %H:%M','03.11 14:05'],['%A','Gün adı']],w.format)}</select></label>`:''}
-      ${w.type==='text'?`<label style="grid-column:span 2">Yazı<input data-f="text" value="${esc(w.text)}"></label>`:''}
+      ${w.type==='sensor'?`<label style="grid-column:span 2">${T('sensor')}<select data-f="sensor">${sensorOptions(w.sensor)}</select></label>
+        <label>${T('label')}<input data-f="label" value="${esc(w.label)}"></label>
+        <label>${T('unit')}<input data-f="unit" value="${esc(w.unit)}"></label>
+        <label>${T('decimals')}<input type="number" min="0" max="3" data-f="decimals" data-num value="${w.decimals}"></label>
+        <label>${T('layout')}<select data-f="layout">${opt([['stacked',T('lStacked')],['inline',T('lInline')],['value',T('lValue')]],w.layout)}</select></label>`:''}
+      ${w.type==='clock'?`<label>${T('format')}<select data-f="format">${opt([['%H:%M','14:05'],['%H:%M:%S','14:05:09'],['%d.%m.%Y','03.11.2026'],['%m/%d/%Y','11/03/2026'],['%d.%m %H:%M','03.11 14:05'],['%I:%M %p','02:05 PM'],['%A',T('dayName')]],w.format)}</select></label>`:''}
+      ${w.type==='text'?`<label style="grid-column:span 2">${T('text')}<input data-f="text" value="${esc(w.text)}"></label>`:''}
       <label>X<input type="number" data-f="x" data-num value="${w.x}"></label>
       <label>Y<input type="number" data-f="y" data-num value="${w.y}"></label>
-      <label>Boyut<input type="number" min="8" max="300" data-f="size" data-num value="${w.size}"></label>
-      <label>Renk<input type="color" data-f="color" value="${w.color}"></label>
-      ${w.type==='sensor'?`<label>Etiket rengi<input type="color" data-f="label_color" value="${w.label_color}"></label>`:''}
-      <label>Yazı tipi<select data-f="font">${opt([['bahnschrift','Bahnschrift'],['segoe','Segoe UI'],['consolas','Consolas'],['arial','Arial'],['impact','Impact']],w.font)}</select></label>
-      <label>Kontur<input type="checkbox" data-f="outline" ${w.outline?'checked':''}></label>
-      <label>Arka panel<input type="checkbox" data-f="panel" ${w.panel?'checked':''}></label>
+      <label>${T('size')}<input type="number" min="8" max="300" data-f="size" data-num value="${w.size}"></label>
+      <label>${T('color')}<input type="color" data-f="color" value="${w.color}"></label>
+      ${w.type==='sensor'?`<label>${T('labelColor')}<input type="color" data-f="label_color" value="${w.label_color}"></label>`:''}
+      <label>${T('font')}<select data-f="font">${opt([['bahnschrift','Bahnschrift'],['segoe','Segoe UI'],['consolas','Consolas'],['arial','Arial'],['impact','Impact']],w.font)}</select></label>
+      <label>${T('outline')}<input type="checkbox" data-f="outline" ${w.outline?'checked':''}></label>
+      <label>${T('panel')}<input type="checkbox" data-f="panel" ${w.panel?'checked':''}></label>
     </div>`;
     d.querySelectorAll('[data-f]').forEach(el=>{
       el.oninput=el.onchange=()=>{const f=el.dataset.f; let v=el.type==='checkbox'?el.checked:('num' in el.dataset?Number(el.value):el.value);
@@ -393,7 +472,7 @@ function renderWidgets(){
 function opt(list,sel){return list.map(([v,t])=>`<option value="${v}" ${v===sel?'selected':''}>${t}</option>`).join('')}
 function esc(s){return String(s??'').replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[c]))}
 $('#pvbox').onclick=e=>{
-  if(selW<0||!cfg.overlay.widgets[selW]){toast('Önce bilgi katmanından bir öğe seç');return}
+  if(selW<0||!cfg.overlay.widgets[selW]){toast(T('pickFirst'));return}
   const r=e.currentTarget.getBoundingClientRect(), w=cfg.overlay.widgets[selW];
   w.x=Math.round((e.clientX-r.left)*480/r.width); w.y=Math.round((e.clientY-r.top)*480/r.height);
   save(0); renderWidgets();
@@ -412,21 +491,21 @@ function renderFans(){
     const connected=(c.rpm||0)>0 || (cfg.fans.channels[c.id] && ch.mode!=='bios');
     const d=document.createElement('div'); d.className='card fan'; d.dataset.id=c.id;
     const pump=/pump/i.test(c.name);
-    d.innerHTML=`<h3><span><input data-n value="${esc(chName(c))}" style="width:190px;font-weight:600" title="Kanala ad ver"> <span class="hint">${c.name}</span></span>
-       <span class="live">şu an <b data-live="out">—</b> · <b data-live="rpm">—</b> rpm · <span data-live="why"></span></span></h3>
-     <div class="row"><label>Mod</label><select data-c="mode">${opt([['bios','BIOS yönetsin'],['fixed','Sabit hız'],['curve','Sıcaklık eğrisi']],ch.mode)}</select><span></span></div>
-     <div class="m-fixed ${ch.mode==='fixed'?'':'hide'}"><div class="row"><label>Sabit hız (%)</label><input type="range" min="${pump?50:0}" max="100" data-c="fixed" value="${ch.fixed}"><span class="v">${ch.fixed}</span></div></div>
+    d.innerHTML=`<h3><span><input data-n value="${esc(chName(c))}" style="width:190px;font-weight:600" title="${T('nameCh')}"> <span class="hint">${esc(c.name)}</span></span>
+       <span class="live">${T('now')} <b data-live="out">—</b> · <b data-live="rpm">—</b> rpm · <span data-live="why"></span></span></h3>
+     <div class="row"><label>${T('mode')}</label><select data-c="mode">${opt([['bios',T('mBios')],['fixed',T('mFixed')],['curve',T('mCurve')]],ch.mode)}</select><span></span></div>
+     <div class="m-fixed ${ch.mode==='fixed'?'':'hide'}"><div class="row"><label>${T('fixedPct')}</label><input type="range" min="${pump?50:0}" max="100" data-c="fixed" value="${ch.fixed}"><span class="v">${ch.fixed}</span></div></div>
      <div class="m-curve ${ch.mode==='curve'?'':'hide'}">
-       <div class="row"><label>Kaynak sensör</label><select data-c="source">${sensorOptions(ch.source,true)}</select><span></span></div>
+       <div class="row"><label>${T('srcSensor')}</label><select data-c="source">${sensorOptions(ch.source,true)}</select><span></span></div>
        <canvas width="600" height="170"></canvas>
        <div class="pts"></div>
        <div class="grid2" style="margin-top:8px">
-         <label>En az (%)<input type="number" min="0" max="100" data-c="min" value="${ch.min}"></label>
-         <label>Histerezis (°C)<input type="number" min="0" max="15" data-c="hysteresis" value="${ch.hysteresis}"></label>
-         <label>Hızlanma (%/sn)<input type="number" min="1" max="100" data-c="step_up" value="${ch.step_up}"></label>
-         <label>Yavaşlama (%/sn)<input type="number" min="1" max="100" data-c="step_down" value="${ch.step_down}"></label>
+         <label>${T('minPct')}<input type="number" min="0" max="100" data-c="min" value="${ch.min}"></label>
+         <label>${T('hyst')}<input type="number" min="0" max="15" data-c="hysteresis" value="${ch.hysteresis}"></label>
+         <label>${T('up')}<input type="number" min="1" max="100" data-c="step_up" value="${ch.step_up}"></label>
+         <label>${T('down')}<input type="number" min="1" max="100" data-c="step_down" value="${ch.step_down}"></label>
        </div>
-     </div>${pump?'<div class="hint">Pompa için en düşük değer %50 ile sınırlı. AIO pompaları genelde %100 sabitte en iyi çalışır.</div>':''}`;
+     </div>${pump?`<div class="hint">${T('pumpHint')}</div>`:''}`;
     const getCh=()=>{ if(!cfg.fans.channels[c.id]) cfg.fans.channels[c.id]={...CDEF,points:CDEF.points.map(p=>[...p])}; return cfg.fans.channels[c.id] };
     d.querySelector('[data-n]').onchange=e=>{cfg.fans.names[c.id]=e.target.value.trim(); if(!cfg.fans.names[c.id]) delete cfg.fans.names[c.id]; save(0)};
     d.querySelectorAll('[data-c]').forEach(el=>{
@@ -441,21 +520,22 @@ function renderFans(){
     drawCurve(d,c);
   }
   $('#fanOther').classList.toggle('hide',!other);
-  if(!live.controls.length) L.innerHTML='<div class="card hint">Fan kanalları okunamadı. Program yönetici olarak mı çalışıyor? (Durum: '+(live.hw.error||'')+')</div>';
+  if(!live.controls.length) L.innerHTML=`<div class="card hint">${T('noFans',esc(live.hw.error||''))}</div>`;
+  updateFansLive();
 }
 function renderPts(d,c,getCh){
   const box=d.querySelector('.pts'); box.innerHTML='';
   const ch=cfg.fans.channels[c.id]||CDEF;
   ch.points.forEach((p,i)=>{
     const e=document.createElement('div'); e.className='pt';
-    e.innerHTML=`<input type="number" value="${p[0]}" title="°C">°C → <input type="number" value="${p[1]}" min="0" max="100" title="%">% <button class="del" title="Sil">×</button>`;
+    e.innerHTML=`<input type="number" value="${p[0]}" title="°C">°C → <input type="number" value="${p[1]}" min="0" max="100" title="%">% <button class="del" title="${T('del')}">×</button>`;
     const ins=e.querySelectorAll('input');
     ins[0].onchange=()=>{getCh().points[i][0]=Number(ins[0].value);drawCurve(d,c);save()};
     ins[1].onchange=()=>{getCh().points[i][1]=Math.max(0,Math.min(100,Number(ins[1].value)));drawCurve(d,c);save()};
-    e.querySelector('button').onclick=()=>{const x=getCh(); if(x.points.length<=2){toast('En az 2 nokta gerekir');return} x.points.splice(i,1);renderPts(d,c,getCh);drawCurve(d,c);save(0)};
+    e.querySelector('button').onclick=()=>{const x=getCh(); if(x.points.length<=2){toast(T('min2'));return} x.points.splice(i,1);renderPts(d,c,getCh);drawCurve(d,c);save(0)};
     box.appendChild(e);
   });
-  const add=document.createElement('button'); add.textContent='+ Nokta';
+  const add=document.createElement('button'); add.textContent=T('addPoint');
   add.onclick=()=>{const x=getCh(); const last=x.points.at(-1)||[70,70]; x.points.push([Math.min(100,last[0]+5),Math.min(100,last[1]+10)]); renderPts(d,c,getCh);drawCurve(d,c);save(0)};
   box.appendChild(add);
 }
@@ -490,14 +570,15 @@ function fmtT(v){return v==null?'—':v.toFixed(0)+'°C'}
 function onLive(s){
   const first=!live.controls.length && s.controls.length;
   live=s; const v=s.values;
-  $('#sLcd').textContent=s.lcd.connected?'bağlı':'yok'; $('#sLcd').className=s.lcd.connected?'ok':'bad';
+  $('#sLcd').textContent=s.lcd.connected?T('connected'):T('none'); $('#sLcd').className=s.lcd.connected?'ok':'bad';
   $('#sFps').textContent=s.lcd.fps??'—';
-  $('#sCpu').textContent=fmtT(v['auto:cpu']); liveAuto=s.auto||liveAuto;
+  liveAuto=s.auto||liveAuto;
+  $('#sCpu').textContent=fmtT(v['auto:cpu']);
   $('#sGpu').textContent=fmtT(v[gpuTemp()]);
   const pr=pumpRpm(); $('#sPump').textContent=pr&&v[pr]!=null?v[pr].toFixed(0)+' rpm':'—';
   $('#sErr').textContent=[s.lcd.error,s.hw.error].filter(Boolean).join(' · ');
   $('#pawnio').classList.toggle('hide',s.hw.pawnio!==false);
-  $('#pvInfo').textContent=s.lcd.media?`${s.lcd.media} · ${s.lcd.frames} kare`:'';
+  $('#pvInfo').textContent=s.lcd.media?(s.lcd.frames?`${s.lcd.media} · ${T('frames',s.lcd.frames)}`:s.lcd.media):'';
   if(s.lcd.angle!=null && s.lcd.angle!==angApplied && s.lcd.angle===cfg.lcd.angle) pvPendingAngle=s.lcd.angle;
   if(first) renderFans(); else updateFansLive();
 }
@@ -511,10 +592,11 @@ async function waitSensors(){
 async function init(){
   const s=await (await fetch('/api/state')).json();
   cfg=s.config; sensors=s.sensors; mediaFiles=s.media_files;
+  LANG=s.lang||'en'; $('#langSel').value=cfg.ui.lang; applyStatic();
   if(!sensors.length) waitSensors();
   bindAll(); renderSource(); renderMedia(); renderWidgets(); onLive(s); renderFans();
   const es=new EventSource('/api/events'); es.onmessage=e=>onLive(JSON.parse(e.data));
-  es.onerror=()=>{$('#sLcd').textContent='panel bağlantısı koptu';$('#sLcd').className='bad'};
+  es.onerror=()=>{$('#sLcd').textContent=T('lost');$('#sLcd').className='bad'};
   bindRotation();
   setInterval(()=>{
     if(angDragging) return;

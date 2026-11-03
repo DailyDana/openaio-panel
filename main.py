@@ -20,7 +20,7 @@ FROZEN = getattr(sys, "frozen", False)
 ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent
 if not FROZEN:
     sys.path.insert(0, str(ROOT))
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 
 def self_cmd(*args: str) -> list[str]:
@@ -72,7 +72,7 @@ def supervise() -> int:
     log = logging.getLogger("aio.gozcu")
     if not single_instance("Global\\AIOPanelGozcu"):
         log.info("zaten çalışıyor; panel açılıyor")
-        open_url("http://127.0.0.1:8787")
+        show_panel()
         return 0
     restarts: list[float] = []
     while True:
@@ -113,6 +113,7 @@ def worker() -> int:
     from aio_panel import capture
     capture.ensure_dpi_aware()  # herhangi bir pencere (tepsi) oluşmadan önce
     from aio_panel.app import App
+    from aio_panel.i18n import t
     from aio_panel.web import WebServer
 
     app = App()
@@ -146,10 +147,11 @@ def worker() -> int:
             app.apply_config(cfg)
 
         menu = pystray.Menu(
-            pystray.MenuItem("Paneli aç", lambda i, it: open_url(url), default=True),
-            pystray.MenuItem("LCD açık", toggle_lcd, checked=lambda it: app.config()["lcd"]["enabled"]),
+            pystray.MenuItem(lambda it: t("tray_open"), lambda i, it: show_panel(), default=True),
+            pystray.MenuItem(lambda it: t("tray_browser"), lambda i, it: open_url(url)),
+            pystray.MenuItem(lambda it: t("tray_lcd"), toggle_lcd, checked=lambda it: app.config()["lcd"]["enabled"]),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Çık (fanlar BIOS'a döner)", quit_all),
+            pystray.MenuItem(lambda it: t("tray_quit"), quit_all),
         )
         icon = pystray.Icon("aio-panel", img, "AIO Panel", menu)
         icon.run()
@@ -167,14 +169,62 @@ def worker() -> int:
     return exit_code["v"]
 
 
+PANEL_URL = "http://127.0.0.1:8787"
+WINDOW_TITLE = "AIO Panel"
+
+
+def show_panel() -> None:
+    """Paneli ayrı bir süreçte kendi penceresinde açar (tepsi menüsü ve ikinci başlatma için)."""
+    subprocess.Popen(self_cmd("--window"), cwd=str(ROOT), creationflags=CREATE_NO_WINDOW)
+
+
+def _bring_existing_window() -> bool:
+    user32 = ctypes.windll.user32
+    user32.FindWindowExW.restype = ctypes.c_void_p
+    user32.FindWindowExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p]
+    h = None
+    while True:
+        h = user32.FindWindowExW(None, h, None, WINDOW_TITLE)
+        if not h:
+            return False
+        if user32.IsWindowVisible(ctypes.c_void_p(h)):
+            user32.ShowWindow(ctypes.c_void_p(h), 9)  # SW_RESTORE
+            user32.SetForegroundWindow(ctypes.c_void_p(h))
+            return True
+
+
+def panel_window(url: str = PANEL_URL) -> int:
+    """Paneli WebView2 penceresinde gösterir; WebView2 yoksa tarayıcıda açar."""
+    setup_logging("pencere")
+    log = logging.getLogger("aio.pencere")
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.restype = ctypes.c_void_p
+    mtx = k32.CreateMutexW(None, False, "Local\\AIOPanelPencere")
+    # 183: zaten var; 5: yükseltilmiş bir süreç oluşturmuş (erişim yok) -> pencere zaten açık
+    if ctypes.get_last_error() in (183, 5) or not mtx:
+        if _bring_existing_window():
+            return 0
+    try:
+        import webview
+        from aio_panel.config import APP_DIR
+        store = APP_DIR / ("webview-admin" if is_admin() else "webview")
+        pos = {"x": -3000, "y": -3000} if os.environ.get("AIO_TEST_OFFSCREEN") else {}  # yalnız otomatik test
+        webview.create_window(WINDOW_TITLE, url, width=1460, height=960, min_size=(960, 640),
+                              background_color="#0d1017", text_select=True, **pos)
+        webview.start(gui="edgechromium", private_mode=False, storage_path=str(store))
+    except Exception:  # noqa: BLE001
+        log.exception("WebView2 penceresi açılamadı; tarayıcı kullanılıyor")
+        open_url(url)
+    return 0
+
+
 def open_panel() -> int:
-    """Kısayol için: çalışıyorsa paneli aç; değilse zamanlanmış görevi tetikle, hazır olunca aç."""
+    """Kısayol için: program çalışmıyorsa zamanlanmış görevi tetikle, hazır olunca paneli aç."""
     import urllib.request
-    url = "http://127.0.0.1:8787"
 
     def up() -> bool:
         try:
-            urllib.request.urlopen(url + "/api/state", timeout=1)
+            urllib.request.urlopen(PANEL_URL + "/api/state", timeout=1)
             return True
         except OSError:
             return False
@@ -185,13 +235,17 @@ def open_panel() -> int:
             time.sleep(0.5)
             if up():
                 break
-    open_url(url)
-    return 0
+    if "--browser" in sys.argv:
+        open_url(PANEL_URL)
+        return 0
+    return panel_window()
 
 
 if __name__ == "__main__":
     if "--open" in sys.argv:
         sys.exit(open_panel())
+    if "--window" in sys.argv:
+        sys.exit(panel_window())
     if "--worker" in sys.argv:
         sys.exit(worker())
     if "--restore" in sys.argv:

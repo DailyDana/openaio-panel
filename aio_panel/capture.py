@@ -8,6 +8,8 @@ import ctypes.wintypes as W
 
 from PIL import Image, ImageGrab
 
+from .i18n import t
+
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 dwmapi = ctypes.WinDLL("dwmapi")
@@ -94,7 +96,7 @@ def grab_monitor(index: int) -> Image.Image:
     ensure_dpi_aware()
     mons = list_monitors()
     if not mons:
-        raise RuntimeError("monitör bulunamadı")
+        raise RuntimeError(t("no_monitor"))
     m = mons[index] if 0 <= index < len(mons) else mons[0]
     bbox = (m["left"], m["top"], m["left"] + m["width"], m["top"] + m["height"])
     return ImageGrab.grab(bbox=bbox, all_screens=True)
@@ -181,27 +183,27 @@ class BITMAPINFOHEADER(ctypes.Structure):
 def grab_window(hwnd: int, client_only: bool = True) -> Image.Image:
     ensure_dpi_aware()
     if not user32.IsWindow(hwnd):
-        raise RuntimeError("pencere kapandı")
+        raise RuntimeError(t("win_closed"))
     if user32.IsIconic(hwnd):
-        raise RuntimeError("pencere simge durumunda")
+        raise RuntimeError(t("win_minimized"))
     r = W.RECT()
     user32.GetWindowRect(hwnd, ctypes.byref(r))
     w, h = r.right - r.left, r.bottom - r.top
     if w <= 0 or h <= 0:
-        raise RuntimeError("pencere boyutu sıfır")
+        raise RuntimeError(t("win_zero"))
     wdc = user32.GetWindowDC(hwnd)
     mdc = gdi32.CreateCompatibleDC(wdc)
     bmp = gdi32.CreateCompatibleBitmap(wdc, w, h)
     old = gdi32.SelectObject(mdc, bmp)
     try:
         if not user32.PrintWindow(hwnd, mdc, PW_RENDERFULLCONTENT):
-            raise RuntimeError("PrintWindow başarısız")
+            raise RuntimeError(t("capture_failed"))
         bi = BITMAPINFOHEADER()
         bi.biSize = ctypes.sizeof(bi)
         bi.biWidth, bi.biHeight, bi.biPlanes, bi.biBitCount = w, -h, 1, 32
         buf = ctypes.create_string_buffer(w * h * 4)
         if not gdi32.GetDIBits(mdc, bmp, 0, h, buf, ctypes.byref(bi), 0):
-            raise RuntimeError("GetDIBits başarısız")
+            raise RuntimeError(t("capture_failed"))
         im = Image.frombuffer("RGB", (w, h), buf, "raw", "BGRX", 0, 1)
     finally:
         gdi32.SelectObject(mdc, old)

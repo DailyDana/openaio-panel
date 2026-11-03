@@ -22,7 +22,7 @@ jobs:
       - name: Bağımlılıklar
         run: |
           python -m pip install --upgrade pip
-          pip install pillow psutil pythonnet pystray pyinstaller pytest
+          pip install pillow psutil pythonnet pystray pywebview pyinstaller pytest
           choco install innosetup --no-progress -y
 
       - name: Sürüm

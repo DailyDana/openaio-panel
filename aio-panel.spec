@@ -11,14 +11,16 @@ datas = [
 ]
 datas += collect_data_files("pythonnet")      # Python.Runtime.dll
 datas += collect_data_files("clr_loader")     # ClrLoader.dll (netfx yükleyici)
-binaries = collect_dynamic_libs("clr_loader")
+datas += collect_data_files("webview")        # WebView2 sarmalayıcı DLL'leri (panel penceresi)
+binaries = collect_dynamic_libs("clr_loader") + collect_dynamic_libs("webview")
 
 a = Analysis(
     ["main.py"],
     pathex=["."],
     binaries=binaries,
     datas=datas,
-    hiddenimports=["pystray._win32", "clr", "aio_panel.app", "aio_panel.web", "aio_panel.capture",
+    hiddenimports=["pystray._win32", "clr", "webview", "webview.platforms.edgechromium", "webview.platforms.winforms",
+                   "aio_panel.i18n", "aio_panel.app", "aio_panel.web", "aio_panel.capture",
                    "aio_panel.sensors", "aio_panel.lcd", "aio_panel.render", "aio_panel.fans", "aio_panel.config"],
     excludes=["tkinter", "matplotlib", "numpy", "pytest", "frida", "playwright"],
     noarchive=False,
