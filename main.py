@@ -119,6 +119,8 @@ def worker() -> int:
     app = App()
     port = int(app.config()["web"]["port"])
     web = WebServer(app, port)
+    port = web.port  # yedeğe düştüyse gerçek port
+    _write_port(port)
     web.start()
     app.start()
     url = f"http://127.0.0.1:{port}"
@@ -186,8 +188,34 @@ def worker() -> int:
     return exit_code["v"]
 
 
-PANEL_URL = "http://127.0.0.1:8787"
 WINDOW_TITLE = APP_NAME
+
+
+def _port_file() -> Path:
+    from aio_panel.config import APP_DIR
+    return APP_DIR / "web-port"
+
+
+def _write_port(port: int) -> None:
+    """İşçinin gerçekten bağlandığı portu pencere/kısayol süreçleri için yazar."""
+    try:
+        _port_file().write_text(str(port), encoding="ascii")
+    except OSError:
+        logging.getLogger("aio.main").exception("port dosyası yazılamadı")
+
+
+def panel_url() -> str:
+    """Çalışan işçinin adresi: port dosyası, yoksa ayardaki port."""
+    try:
+        port = int(_port_file().read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        try:
+            import json
+            from aio_panel.config import CONFIG_PATH
+            port = int(json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["web"]["port"])
+        except Exception:  # noqa: BLE001
+            port = 8787
+    return f"http://127.0.0.1:{port}"
 
 
 def show_panel() -> None:
@@ -210,10 +238,11 @@ def _bring_existing_window() -> bool:
             return True
 
 
-def panel_window(url: str = PANEL_URL) -> int:
+def panel_window(url: str | None = None) -> int:
     """Paneli WebView2 penceresinde gösterir; WebView2 yoksa tarayıcıda açar."""
     setup_logging("pencere")
     log = logging.getLogger("aio.pencere")
+    url = url or panel_url()
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.CreateMutexW.restype = ctypes.c_void_p
     mtx = k32.CreateMutexW(None, False, "Local\\OpenAIOPanelPencere")
@@ -241,7 +270,7 @@ def open_panel() -> int:
 
     def up() -> bool:
         try:
-            urllib.request.urlopen(PANEL_URL + "/api/state", timeout=1)
+            urllib.request.urlopen(panel_url() + "/api/state", timeout=1)
             return True
         except OSError:
             return False
@@ -253,7 +282,7 @@ def open_panel() -> int:
             if up():
                 break
     if "--browser" in sys.argv:
-        open_url(PANEL_URL)
+        open_url(panel_url())
         return 0
     return panel_window()
 

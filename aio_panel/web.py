@@ -171,9 +171,27 @@ def make_handler(app):
     return H
 
 
+# Ayarlı port alınamazsa sırayla denenecek yedekler. Windows (Hyper-V/WSL) TCP port
+# aralıklarını açılışta rastgele ayırabiliyor; ayrılmış porta bind WinError 10013 verir.
+# Yedekler sabit tutuldu ki panelin adresi (ve WebView2 depolaması) açılıştan açılışa
+# mümkün olduğunca aynı kalsın. Hepsi doluysa son çare 0: boş portu işletim sistemi seçer.
+FALLBACK_PORTS = (27870, 37870, 47870, 0)
+
+
 class WebServer:
     def __init__(self, app, port: int):
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+        handler = make_handler(app)
+        last_err: OSError | None = None
+        for p in (port, *(fp for fp in FALLBACK_PORTS if fp != port)):
+            try:
+                self.httpd = ThreadingHTTPServer(("127.0.0.1", p), handler)
+                break
+            except OSError as e:  # 10013 (ayrılmış/izin yok), 10048 (kullanımda)
+                last_err = e
+                log.warning("port %d alınamadı (%s), sıradaki deneniyor", p, e)
+        else:
+            raise last_err  # type: ignore[misc]
+        self.port = self.httpd.server_address[1]
         self.httpd.daemon_threads = True
         self.thread = threading.Thread(target=self.httpd.serve_forever, name="web", daemon=True)
 
